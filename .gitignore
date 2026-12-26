@@ -1,0 +1,25 @@
+# Dependencies
+node_modules/
+vendor/
+
+# Build output
+frontend/dist/
+frontend/dev-dist/
+
+# Environment files (never commit real credentials)
+backend/.env
+frontend/.env
+frontend/.env.development.local
+frontend/.env.production.local
+
+# Uploaded customer files (never committed — contains personal data)
+backend/uploads/*
+!backend/uploads/.htaccess
+!backend/uploads/.gitkeep
+
+# Logs / OS / editor cruft
+*.log
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

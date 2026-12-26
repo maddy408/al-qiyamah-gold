@@ -1,0 +1,62 @@
+@import "tailwindcss";
+
+@theme {
+  --color-brand-magenta: #E6096F;
+  --color-brand-magenta-dark: #B80758;
+  --color-brand-purple: #5B1A78;
+  --color-brand-gold: #D4A017;
+  --color-brand-gold-light: #F3D98B;
+  --font-sans: "Noto Sans Tamil", "Inter", system-ui, sans-serif;
+}
+
+@layer base {
+  html, body, #root {
+    height: 100%;
+  }
+  body {
+    @apply bg-gray-50 text-gray-900 antialiased;
+  }
+}
+
+@layer components {
+  /* Tailwind v4's @apply only resolves real utilities, not other @layer components
+     classes, so each button variant repeats the shared base rules directly rather
+     than `@apply btn ...`-chaining off a separate `.btn` class. */
+  .btn-primary, .btn-secondary, .btn-outline, .btn-danger {
+    @apply inline-flex items-center justify-center gap-2 rounded-md px-4 py-2 text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+  .btn-primary {
+    @apply bg-brand-magenta text-white hover:bg-brand-magenta-dark;
+  }
+  .btn-secondary {
+    @apply bg-brand-purple text-white hover:opacity-90;
+  }
+  .btn-outline {
+    @apply border border-gray-300 bg-white text-gray-700 hover:bg-gray-50;
+  }
+  .btn-danger {
+    @apply bg-red-600 text-white hover:bg-red-700;
+  }
+  .card {
+    @apply rounded-lg border border-gray-200 bg-white shadow-sm;
+  }
+  .input {
+    @apply block w-full rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-brand-magenta focus:outline-none focus:ring-1 focus:ring-brand-magenta;
+  }
+  .label {
+    @apply block text-sm font-medium text-gray-700 mb-1;
+  }
+  .table-base {
+    @apply min-w-full divide-y divide-gray-200 text-sm;
+  }
+  .table-base th {
+    @apply px-3 py-2 text-left font-semibold text-gray-600 bg-gray-50;
+  }
+  .table-base td {
+    @apply px-3 py-2 border-t border-gray-100;
+  }
+}
+
+@media print {
+  .no-print { display: none !important; }
+}

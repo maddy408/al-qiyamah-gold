@@ -1,0 +1,78 @@
+import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { api } from '../../api/client'
+
+export default function CustomerList() {
+  const [q, setQ] = useState('')
+  const [rows, setRows] = useState([])
+  const [total, setTotal] = useState(0)
+  const [page, setPage] = useState(1)
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    setLoading(true)
+    const t = setTimeout(() => {
+      api
+        .get(`/customers?q=${encodeURIComponent(q)}&page=${page}&per_page=25`)
+        .then((res) => {
+          setRows(res.customers)
+          setTotal(res.total)
+        })
+        .catch(() => {})
+        .finally(() => setLoading(false))
+    }, 300)
+    return () => clearTimeout(t)
+  }, [q, page])
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <h1 className="text-xl font-semibold">Customers</h1>
+        <Link to="/customers/new" className="btn-primary">+ Add Customer</Link>
+      </div>
+
+      <input
+        className="input max-w-sm"
+        placeholder="Search by name, mobile or AQG no…"
+        value={q}
+        onChange={(e) => { setPage(1); setQ(e.target.value) }}
+      />
+
+      <div className="card overflow-x-auto">
+        <table className="table-base">
+          <thead>
+            <tr>
+              <th>AQG No</th><th>Name</th><th>Mobile</th><th>Occupation</th><th>Home Branch</th><th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {loading ? (
+              <tr><td colSpan={6} className="py-6 text-center text-gray-400">Loading…</td></tr>
+            ) : rows.length === 0 ? (
+              <tr><td colSpan={6} className="py-6 text-center text-gray-400">No customers found</td></tr>
+            ) : (
+              rows.map((c) => (
+                <tr key={c.id}>
+                  <td className="font-mono text-xs">{c.aqg_no}</td>
+                  <td>{c.name}</td>
+                  <td>{c.mobile}</td>
+                  <td>{c.occupation || '—'}</td>
+                  <td>{c.home_branch_name || '—'}</td>
+                  <td><Link to={`/customers/${c.id}`} className="text-brand-magenta hover:underline">View</Link></td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      <div className="flex items-center justify-between text-sm text-gray-500">
+        <span>{total} customers</span>
+        <div className="flex gap-2">
+          <button className="btn-outline !py-1" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>Prev</button>
+          <button className="btn-outline !py-1" disabled={page * 25 >= total} onClick={() => setPage((p) => p + 1)}>Next</button>
+        </div>
+      </div>
+    </div>
+  )
+}

@@ -1,0 +1,126 @@
+import { useEffect, useState } from 'react'
+import { useNavigate, useParams } from 'react-router-dom'
+import { api } from '../../api/client'
+import { useSettings, csvList } from '../../hooks/useSettings'
+
+const empty = {
+  name: '', occupation: '', dob: '', address: '', mobile: '', email: '',
+  id_proof_type: '', id_proof_number: '', address_proof_type: '', address_proof_number: '',
+}
+
+export default function CustomerForm() {
+  const { id } = useParams()
+  const isEdit = Boolean(id)
+  const navigate = useNavigate()
+  const { settings } = useSettings()
+  const [form, setForm] = useState(empty)
+  const [photo, setPhoto] = useState(null)
+  const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
+
+  useEffect(() => {
+    if (isEdit) {
+      api.get(`/customers/${id}`).then((res) => setForm({ ...empty, ...res.customer, dob: res.customer.dob || '' }))
+    }
+  }, [id, isEdit])
+
+  function set(field, value) {
+    setForm((f) => ({ ...f, [field]: value }))
+  }
+
+  async function handleSubmit(e) {
+    e.preventDefault()
+    setError('')
+    setSaving(true)
+    try {
+      if (isEdit) {
+        // PHP doesn't populate $_POST/$_FILES for multipart PUT bodies, so edits
+        // (no photo re-upload yet) go as plain JSON over PUT.
+        await api.put(`/customers/${id}`, form)
+        navigate(`/customers/${id}`)
+      } else {
+        const fd = new FormData()
+        Object.entries(form).forEach(([k, v]) => fd.append(k, v ?? ''))
+        if (photo) fd.append('photo', photo)
+        const res = await api.postForm('/customers', fd)
+        navigate(`/customers/${res.id}`)
+      }
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const idTypes = csvList(settings.id_proof_types)
+  const addrTypes = csvList(settings.address_proof_types)
+
+  return (
+    <div className="max-w-2xl space-y-4">
+      <h1 className="text-xl font-semibold">{isEdit ? 'Edit Customer' : 'Add Customer'}</h1>
+      <form onSubmit={handleSubmit} className="card space-y-4 p-6">
+        <div className="grid grid-cols-2 gap-4">
+          <div>
+            <label className="label">Name (பெயர்) *</label>
+            <input className="input" value={form.name} onChange={(e) => set('name', e.target.value)} required />
+          </div>
+          <div>
+            <label className="label">Mobile (அலைபேசி எண்) *</label>
+            <input className="input" value={form.mobile} onChange={(e) => set('mobile', e.target.value)} maxLength={10} required />
+          </div>
+          <div>
+            <label className="label">Occupation (தொழில்)</label>
+            <input className="input" value={form.occupation} onChange={(e) => set('occupation', e.target.value)} />
+          </div>
+          <div>
+            <label className="label">Date of Birth (பிறந்த தேதி)</label>
+            <input type="date" className="input" value={form.dob || ''} onChange={(e) => set('dob', e.target.value)} />
+          </div>
+          <div className="col-span-2">
+            <label className="label">Address (முகவரி)</label>
+            <textarea className="input" rows={2} value={form.address} onChange={(e) => set('address', e.target.value)} />
+          </div>
+          <div>
+            <label className="label">Email (மின்னஞ்சல்)</label>
+            <input type="email" className="input" value={form.email} onChange={(e) => set('email', e.target.value)} />
+          </div>
+          <div />
+          <div>
+            <label className="label">ID Proof Type</label>
+            <select className="input" value={form.id_proof_type} onChange={(e) => set('id_proof_type', e.target.value)}>
+              <option value="">Select</option>
+              {idTypes.map((t) => <option key={t} value={t}>{t}</option>)}
+            </select>
+          </div>
+          <div>
+            <label className="label">ID Proof Number</label>
+            <input className="input" value={form.id_proof_number} onChange={(e) => set('id_proof_number', e.target.value)} />
+          </div>
+          <div>
+            <label className="label">Address Proof Type</label>
+            <select className="input" value={form.address_proof_type} onChange={(e) => set('address_proof_type', e.target.value)}>
+              <option value="">Select</option>
+              {addrTypes.map((t) => <option key={t} value={t}>{t}</option>)}
+            </select>
+          </div>
+          <div>
+            <label className="label">Address Proof Number</label>
+            <input className="input" value={form.address_proof_number} onChange={(e) => set('address_proof_number', e.target.value)} />
+          </div>
+          {!isEdit && (
+            <div className="col-span-2">
+              <label className="label">Photo</label>
+              <input type="file" accept="image/*" onChange={(e) => setPhoto(e.target.files[0])} />
+            </div>
+          )}
+        </div>
+
+        {error && <div className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div>}
+        <div className="flex gap-2">
+          <button className="btn-primary" disabled={saving}>{saving ? 'Saving…' : 'Save'}</button>
+          <button type="button" className="btn-outline" onClick={() => navigate(-1)}>Cancel</button>
+        </div>
+      </form>
+    </div>
+  )
+}

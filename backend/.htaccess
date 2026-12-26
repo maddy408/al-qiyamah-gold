@@ -1,0 +1,4 @@
+# Only backend/public should ever be the web document root.
+# This stops config/, src/, database/, uploads/ from being served directly
+# if a host ever points a domain at this folder instead of /public.
+Require all denied

@@ -1,0 +1,188 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Controllers;
+
+use App\Database;
+use App\Helpers\Audit;
+use App\Helpers\Response;
+use App\Helpers\Security;
+use App\Helpers\Upload;
+use App\Middleware\Auth;
+
+final class CustomerController
+{
+    public static function nextAqgNo(\PDO $pdo): string
+    {
+        $pdo->beginTransaction();
+        $pdo->exec('UPDATE customer_counters SET last_number = last_number + 1 WHERE id = 1');
+        $n = (int) $pdo->query('SELECT last_number FROM customer_counters WHERE id = 1')->fetchColumn();
+        $pdo->commit();
+        return 'AQG' . str_pad((string) $n, 6, '0', STR_PAD_LEFT);
+    }
+
+    public static function list(): void
+    {
+        $user = Auth::user();
+        $pdo = Database::connection();
+        $q = trim((string) ($_GET['q'] ?? ''));
+        $page = max(1, (int) ($_GET['page'] ?? 1));
+        $perPage = min(100, max(1, (int) ($_GET['per_page'] ?? 25)));
+        $offset = ($page - 1) * $perPage;
+
+        $where = [];
+        $params = [];
+        if ($q !== '') {
+            $where[] = '(c.name LIKE ? OR c.mobile LIKE ? OR c.aqg_no LIKE ?)';
+            $like = "%$q%";
+            array_push($params, $like, $like, $like);
+        }
+        $whereSql = $where ? ('WHERE ' . implode(' AND ', $where)) : '';
+
+        $countStmt = $pdo->prepare("SELECT COUNT(*) FROM customers c $whereSql");
+        $countStmt->execute($params);
+        $total = (int) $countStmt->fetchColumn();
+
+        $stmt = $pdo->prepare(
+            "SELECT c.*, b.name AS home_branch_name FROM customers c
+             LEFT JOIN branches b ON b.id = c.home_branch_id
+             $whereSql ORDER BY c.created_at DESC LIMIT $perPage OFFSET $offset"
+        );
+        $stmt->execute($params);
+        $rows = $stmt->fetchAll();
+
+        $masked = $user['role'] !== 'admin';
+        foreach ($rows as &$r) {
+            $r['id_proof_number'] = Security::maskId($r['id_proof_number']);
+            $r['address_proof_number'] = Security::maskId($r['address_proof_number']);
+        }
+
+        Response::ok(['customers' => $rows, 'total' => $total, 'page' => $page, 'per_page' => $perPage]);
+    }
+
+    public static function findByMobile(string $mobile): void
+    {
+        Auth::user();
+        $pdo = Database::connection();
+        $stmt = $pdo->prepare('SELECT * FROM customers WHERE mobile = ? ORDER BY created_at DESC LIMIT 1');
+        $stmt->execute([$mobile]);
+        $row = $stmt->fetch();
+        if (!$row) {
+            Response::ok(['customer' => null]);
+        }
+        // Cross-branch lookup returns only the basic profile, never other branches' bills.
+        Response::ok(['customer' => $row]);
+    }
+
+    public static function get(int $id): void
+    {
+        $user = Auth::user();
+        $pdo = Database::connection();
+        $stmt = $pdo->prepare('SELECT * FROM customers WHERE id = ?');
+        $stmt->execute([$id]);
+        $row = $stmt->fetch();
+        if (!$row) {
+            Response::error('Customer not found', 404);
+        }
+        if ($user['role'] !== 'admin') {
+            // Manager sees full profile but only their own branch's bill history (enforced in bills list).
+        }
+        Response::ok(['customer' => $row]);
+    }
+
+    public static function history(int $id): void
+    {
+        $user = Auth::user();
+        $pdo = Database::connection();
+        $where = 'WHERE customer_id = ?';
+        $params = [$id];
+        if ($user['role'] !== 'admin') {
+            $where .= ' AND branch_id = ?';
+            $params[] = $user['branch_id'];
+        }
+        $stmt = $pdo->prepare("SELECT id, uuid, bill_no, branch_id, bill_date, final_amount, status FROM bills $where ORDER BY bill_date DESC");
+        $stmt->execute($params);
+        Response::ok(['bills' => $stmt->fetchAll()]);
+    }
+
+    public static function create(array $input): void
+    {
+        $user = Auth::user();
+        $pdo = Database::connection();
+        $data = self::validate($input);
+        $aqgNo = $data['aqg_no'] ?: self::nextAqgNo($pdo);
+
+        $photoPath = null;
+        if (!empty($_FILES['photo'])) {
+            $photoPath = Upload::store($_FILES['photo'], 'photos');
+        }
+
+        $stmt = $pdo->prepare(
+            'INSERT INTO customers (aqg_no, name, occupation, dob, address, mobile, email,
+                id_proof_type, id_proof_number, address_proof_type, address_proof_number,
+                photo_path, home_branch_id, created_by)
+             VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)'
+        );
+        $stmt->execute([
+            $aqgNo, $data['name'], $data['occupation'], $data['dob'], $data['address'], $data['mobile'], $data['email'],
+            $data['id_proof_type'], $data['id_proof_number'], $data['address_proof_type'], $data['address_proof_number'],
+            $photoPath, $user['branch_id'] ?? ($input['branch_id'] ?? null), $user['id'],
+        ]);
+        $id = (int) $pdo->lastInsertId();
+        Audit::log($user['id'], 'create', 'customer', $id, ['aqg_no' => $aqgNo]);
+        Response::ok(['id' => $id, 'aqg_no' => $aqgNo]);
+    }
+
+    public static function update(int $id, array $input): void
+    {
+        $user = Auth::user();
+        $pdo = Database::connection();
+        $data = self::validate($input, true);
+
+        $photoPath = null;
+        if (!empty($_FILES['photo'])) {
+            $photoPath = Upload::store($_FILES['photo'], 'photos');
+        }
+
+        $sql = 'UPDATE customers SET name=?, occupation=?, dob=?, address=?, mobile=?, email=?,
+                id_proof_type=?, id_proof_number=?, address_proof_type=?, address_proof_number=?';
+        $params = [
+            $data['name'], $data['occupation'], $data['dob'], $data['address'], $data['mobile'], $data['email'],
+            $data['id_proof_type'], $data['id_proof_number'], $data['address_proof_type'], $data['address_proof_number'],
+        ];
+        if ($photoPath) {
+            $sql .= ', photo_path=?';
+            $params[] = $photoPath;
+        }
+        $sql .= ' WHERE id=?';
+        $params[] = $id;
+        $pdo->prepare($sql)->execute($params);
+        Audit::log($user['id'], 'update', 'customer', $id, []);
+        Response::ok();
+    }
+
+    private static function validate(array $input, bool $partial = false): array
+    {
+        $name = Security::sanitizeString($input['name'] ?? '');
+        $mobile = Security::sanitizeString($input['mobile'] ?? '');
+        if (!$partial && $name === '') {
+            Response::error('Customer name is required', 422);
+        }
+        if (!preg_match('/^[0-9]{10}$/', (string) $mobile)) {
+            Response::error('Mobile number must be 10 digits', 422);
+        }
+        return [
+            'aqg_no' => Security::sanitizeString($input['aqg_no'] ?? '') ?: null,
+            'name' => $name,
+            'occupation' => Security::sanitizeString($input['occupation'] ?? '') ?: null,
+            'dob' => !empty($input['dob']) ? $input['dob'] : null,
+            'address' => Security::sanitizeString($input['address'] ?? '') ?: null,
+            'mobile' => $mobile,
+            'email' => Security::sanitizeString($input['email'] ?? '') ?: null,
+            'id_proof_type' => Security::sanitizeString($input['id_proof_type'] ?? '') ?: null,
+            'id_proof_number' => Security::sanitizeString($input['id_proof_number'] ?? '') ?: null,
+            'address_proof_type' => Security::sanitizeString($input['address_proof_type'] ?? '') ?: null,
+            'address_proof_number' => Security::sanitizeString($input['address_proof_number'] ?? '') ?: null,
+        ];
+    }
+}
