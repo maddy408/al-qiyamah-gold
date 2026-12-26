@@ -4,6 +4,8 @@ import AppLayout from './layouts/AppLayout'
 import ProtectedRoute from './components/ProtectedRoute'
 import AdminRoute from './components/AdminRoute'
 
+import Splash from './pages/Splash'
+import BranchSelect from './pages/BranchSelect'
 import Login from './pages/Login'
 import Dashboard from './pages/Dashboard'
 import CustomerList from './pages/customers/CustomerList'
@@ -33,6 +35,10 @@ export default function App() {
 
   return (
     <Routes>
+      {/* Splash -> branch picker -> per-branch login, shown by default on a fresh load */}
+      <Route path="/" element={<Splash />} />
+      <Route path="/branches" element={<BranchSelect />} />
+
       {/* Public company website */}
       <Route path="/site" element={<PublicHome />} />
       <Route path="/site/admin" element={<AdminRateLogin />} />
@@ -40,17 +46,17 @@ export default function App() {
 
       {/* Billing application login */}
       <Route path="/login" element={<Login />} />
+      <Route path="/login/:branchCode" element={<Login />} />
 
-      {/* Billing application (protected) */}
+      {/* Billing application (protected) — pathless layout route, so child
+          paths below resolve as top-level URLs (e.g. "/dashboard", "/bills") */}
       <Route
-        path="/"
         element={
           <ProtectedRoute>
             <AppLayout />
           </ProtectedRoute>
         }
       >
-        <Route index element={<Navigate to="/dashboard" replace />} />
         <Route path="dashboard" element={<Dashboard />} />
         <Route path="customers" element={<CustomerList />} />
         <Route path="customers/new" element={<CustomerForm />} />
