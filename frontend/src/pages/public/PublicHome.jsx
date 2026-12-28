@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../../api/client'
 import { formatINR } from '../../utils/format'
+import BrandLogo from '../../components/BrandLogo'
 
 const PURITIES = ['24K', '22K', '20K', '18K']
 
@@ -44,6 +45,9 @@ export default function PublicHome() {
   return (
     <div className="min-h-screen bg-gray-50">
       <header className="bg-brand-purple py-8 text-center text-white">
+        <div className="mx-auto mb-3 inline-flex rounded-2xl bg-white/95 p-2 shadow-sm">
+          <BrandLogo className="w-16" />
+        </div>
         <div className="text-3xl font-bold">{info.company_name_ta || 'அல்கியாமா கோல்டு'}</div>
         <div className="text-lg">{info.company_name}</div>
         <div className="mt-1 text-brand-gold-light italic">Trust is our treasure</div>

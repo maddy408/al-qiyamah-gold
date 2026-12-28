@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api } from '../api/client'
-import logo from '../assets/images/logo.jpg'
+import BrandLogo from '../components/BrandLogo'
 import necklaceBg from '../assets/images/branch-necklace.jpg'
 
 function CrownIcon({ className = 'w-3.5 h-3.5' }) {
@@ -177,11 +177,7 @@ export default function BranchSelect() {
             className="pointer-events-none absolute right-full bottom-[5px] mr-2 hidden h-[1px] w-9 bg-gradient-to-l from-[#D4A017]/75 to-transparent sm:block"
             aria-hidden="true"
           />
-          <img
-            src={logo}
-            alt="Al Qiyamah Gold"
-            className="w-20 select-none mix-blend-multiply sm:w-24"
-          />
+          <BrandLogo className="w-20 select-none mix-blend-multiply sm:w-24" />
           <span
             className="pointer-events-none absolute left-full bottom-[5px] ml-2 hidden h-[1px] w-9 bg-gradient-to-r from-[#D4A017]/75 to-transparent sm:block"
             aria-hidden="true"

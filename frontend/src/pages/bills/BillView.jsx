@@ -5,6 +5,7 @@ import { useAuth } from '../../context/AuthContext'
 import { useSettings } from '../../hooks/useSettings'
 import { formatINR, formatWeight, formatDate } from '../../utils/format'
 import OfficialPurchaseForm from '../../components/OfficialPurchaseForm'
+import BrandLogo from '../../components/BrandLogo'
 
 const TEMPLATES = {
   A4: { label: 'A4 (2-Page Form)', pageSize: 'A4 landscape', widthClass: 'max-w-[297mm]', fontClass: 'text-sm' },
@@ -141,6 +142,11 @@ export default function BillView() {
       ) : (
       <div className={`mx-auto card ${tpl.widthClass} ${tpl.fontClass} p-6 text-brand-magenta print:border-0 print:shadow-none`} id="invoice-print-area">
         <div className="print-avoid-break mb-3 text-center">
+          <BrandLogo
+            className={`mx-auto mb-1.5 ${
+              template === 'THERMAL_58' ? 'w-12' : isThermal ? 'w-14' : 'w-16'
+            }`}
+          />
           <div className={`font-bold text-brand-magenta ${isThermal ? 'text-sm' : 'text-xl'}`}>{settings.company_name_ta || 'அல்கியாமா கோல்டு பிரைவேட் லிமிடெட்'}</div>
           {!isThermal && <div className="font-semibold">{settings.company_name}</div>}
           <div className="text-[0.85em]">CIN: {settings.company_cin}</div>

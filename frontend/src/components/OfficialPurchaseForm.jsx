@@ -1,4 +1,5 @@
 import { formatDate, formatINR, formatWeight } from '../utils/format'
+import BrandLogo from './BrandLogo'
 
 const TERMS_LIST = [
   '1. நகையை விற்க விரும்புபவர் அவருடைய சொந்த நகைகளை மட்டும் விற்க வேண்டும். விற்க விரும்பும் நகையின் மீது யாராவது சொந்தம் கொண்டாடினாலோ, அதன்உரிமை பற்றி ஏதாவது கேள்வி எழுந்தானோ, அதனால் ஏற்படும் அனைத்து நஷ்ட இழப்பீடுகளுக்கும் நகை விற்பவர் முழு பொறுப்பு',
@@ -58,7 +59,8 @@ export default function OfficialPurchaseForm({ bill, settings }) {
 
         <div>
           {/* Company Header */}
-          <header className="text-center">
+          <header className="relative text-center">
+            <BrandLogo className="absolute left-0 top-0 w-16" />
             <h1 className="text-[22px] font-bold tracking-wide text-brand-magenta">
               {companyNameTa}
             </h1>

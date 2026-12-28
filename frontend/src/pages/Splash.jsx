@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
-import logo from '../assets/images/logo.jpg'
+import BrandLogo from '../components/BrandLogo'
 
 const SPLASH_MS = 3000
 
@@ -28,7 +28,7 @@ export default function Splash() {
         leaving ? '-translate-y-full opacity-0' : 'translate-y-0 opacity-100'
       }`}
     >
-      <img src={logo} alt="Al Qiyamah Gold" className="w-56 animate-[pulse_2s_ease-in-out_infinite] sm:w-64" />
+      <BrandLogo className="w-56 animate-[pulse_2s_ease-in-out_infinite] sm:w-64" />
       <div className="mt-6 h-1 w-40 overflow-hidden rounded-full bg-pink-100">
         <div className="h-full w-full origin-left animate-[splashbar_3s_linear_forwards] bg-brand-magenta" />
       </div>

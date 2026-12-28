@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate, useParams, Navigate, Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { api } from '../api/client'
-import logo from '../assets/images/logo.jpg'
+import BrandLogo from '../components/BrandLogo'
 import necklaceBg from '../assets/images/branch-necklace.jpg'
 import banglesBg from '../assets/images/sidebar-bangles.png'
 
@@ -242,11 +242,7 @@ export default function Login() {
       {/* Centered Login Card */}
       <div className="relative z-10 w-full max-w-[410px] rounded-[24px] border border-[#F7D9E7] bg-white px-6 py-5 shadow-[0_18px_45px_-12px_rgba(190,24,93,0.16),0_4px_16px_rgba(0,0,0,0.04)] sm:px-7 sm:py-6">
         <div className="text-center">
-          <img
-            src={logo}
-            alt="Al Qiyamah Gold"
-            className="mx-auto w-20 select-none mix-blend-multiply sm:w-24"
-          />
+          <BrandLogo className="mx-auto w-20 select-none mix-blend-multiply sm:w-24" />
           <div className="mt-1 text-[21px] font-bold leading-tight text-[#B80657] sm:text-[23px]">
             அல்கியாமா கோல்டு
           </div>

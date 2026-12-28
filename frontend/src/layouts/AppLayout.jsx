@@ -2,6 +2,7 @@ import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { BranchFilterProvider, useBranchFilter } from '../context/BranchFilterContext'
 import SyncStatusBadge from '../components/SyncStatusBadge'
+import BrandLogo from '../components/BrandLogo'
 import sidebarBanglesImg from '../assets/images/sidebar-bangles.png'
 
 function NavIcon({ name }) {
@@ -46,43 +47,6 @@ function NavIcon({ name }) {
     default:
       return null
   }
-}
-
-function SidebarRingLogo() {
-  return (
-    <svg className="mx-auto mb-1 h-12 w-14" viewBox="0 0 64 56" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <defs>
-        <linearGradient id="ringGold" x1="12" y1="8" x2="52" y2="52" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#FFE9A8" />
-          <stop offset="50%" stopColor="#F5C368" />
-          <stop offset="100%" stopColor="#D78E32" />
-        </linearGradient>
-      </defs>
-      <path d="M23 7L20.5 4M32 4.5V1.5M41 7L43.5 4" stroke="#FFE39F" strokeWidth="1.6" strokeLinecap="round" />
-      <path
-        d="M25 13.5L28.5 9.5H35.5L39 13.5L32 21L25 13.5Z"
-        stroke="url(#ringGold)"
-        strokeWidth="1.8"
-        strokeLinejoin="round"
-        fill="#FCE3A6"
-        fillOpacity="0.22"
-      />
-      <path d="M25 13.5H39M28.5 9.5L32 21L35.5 9.5" stroke="#FFE8B0" strokeWidth="1.2" strokeLinejoin="round" />
-      <path
-        d="M27.5 19.5C21 21.5 17 27 17 33.5C17 41.5 23.7 48 32 48C40.3 48 47 41.5 47 33.5C47 27 43 21.5 36.5 19.5"
-        stroke="url(#ringGold)"
-        strokeWidth="2.4"
-        strokeLinecap="round"
-      />
-      <path
-        d="M21.5 28.5C24.5 26 28.5 25 32.5 25.5C38 26.2 42.5 30.2 42.5 35.5C42.5 40.5 38 44.5 32 44.5C26.5 44.5 22 41 21.5 36"
-        stroke="#F6CC78"
-        strokeWidth="1.3"
-        strokeLinecap="round"
-        opacity="0.8"
-      />
-    </svg>
-  )
 }
 
 const navItems = [
@@ -145,7 +109,9 @@ function LayoutInner() {
       >
         {/* Brand Header */}
         <div className="px-4 pt-4 pb-3 text-center">
-          <SidebarRingLogo />
+          <div className="mx-auto mb-2 inline-flex rounded-2xl bg-white/95 p-2 shadow-sm">
+            <BrandLogo className="w-16" />
+          </div>
           <div className="text-[19px] font-bold leading-[1.26] tracking-wide text-white">
             <div>அல் கியாமா</div>
             <div>கோல்டு</div>
