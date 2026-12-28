@@ -13,7 +13,8 @@ import {
   Cell,
 } from 'recharts'
 import dayjs from 'dayjs'
-import { api } from '../api/client'
+import { api, ApiError } from '../api/client'
+import { getOfflineHeadOfficeDashboard } from '../offline/cache'
 import { useBranchFilter } from '../context/BranchFilterContext'
 import { formatINR, formatWeight } from '../utils/format'
 
@@ -177,6 +178,8 @@ export default function HeadOfficeDashboard() {
   const [periodKey, setPeriodKey] = useState('this_month')
   const [months, setMonths] = useState(6)
   const [data, setData] = useState(null)
+  const [offline, setOffline] = useState(false)
+  const [syncedAt, setSyncedAt] = useState(null)
   const [loading, setLoading] = useState(true)
 
   const selectedBranch = useMemo(
@@ -199,9 +202,21 @@ export default function HeadOfficeDashboard() {
     api
       .get(`/reports/head-office-dashboard?${qs.toString()}`)
       .then((res) => {
-        if (active) setData(res)
+        if (active) {
+          setOffline(false)
+          setData(res)
+        }
       })
-      .catch(() => {})
+      .catch(async (err) => {
+        if (err instanceof ApiError && err.status === 0) {
+          const cached = await getOfflineHeadOfficeDashboard({ branchId, from, to, months })
+          if (active) {
+            setOffline(true)
+            setSyncedAt(cached.synced_at)
+            setData(cached)
+          }
+        }
+      })
       .finally(() => {
         if (active) setLoading(false)
       })
@@ -289,6 +304,12 @@ export default function HeadOfficeDashboard() {
 
   return (
     <div className="space-y-4">
+      {offline && (
+        <div className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-700">
+          Offline mode — showing cached dashboard data{syncedAt ? ` (last synced ${dayjs(syncedAt).format('DD MMM, HH:mm')})` : ''}.
+        </div>
+      )}
+
       {/* Page Title & Period Filter */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">

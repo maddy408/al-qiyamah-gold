@@ -5,7 +5,9 @@ import { useBranchFilter } from '../../context/BranchFilterContext'
 import { useSettings, csvList } from '../../hooks/useSettings'
 import { lookupCustomerByMobile } from '../../api/customers'
 import { createBill } from '../../api/bills'
-import { api } from '../../api/client'
+import { api, ApiError } from '../../api/client'
+import { getDb } from '../../offline/db'
+import { queueOfflineCustomerCreate } from '../../offline/sync'
 import { formatINR, formatWeight } from '../../utils/format'
 import CustomerSelect from '../../components/CustomerSelect'
 
@@ -102,9 +104,18 @@ export default function BillForm() {
   // Preload an existing customer if navigated here with ?customer_id=
   useEffect(() => {
     if (!customerId) return
-    api.get(`/customers/${customerId}`).then((res) => {
-      if (res.customer) populateCustomer(res.customer)
-    }).catch(() => {})
+    api
+      .get(`/customers/${customerId}`)
+      .then((res) => {
+        if (res.customer) populateCustomer(res.customer)
+      })
+      .catch(async (err) => {
+        if (err instanceof ApiError && err.status === 0) {
+          const db = await getDb()
+          const cached = await db.get('customers', Number(customerId))
+          if (cached) populateCustomer(cached)
+        }
+      })
   }, [customerId])
 
   // Debounced mobile -> customer lookup in the new-customer form (works offline too, via IndexedDB cache)
@@ -183,11 +194,21 @@ export default function BillForm() {
         setSavingCustomer(false)
         return
       }
-      const fd = new FormData()
-      Object.entries(newCustomer).forEach(([k, v]) => fd.append(k, v ?? ''))
-      if (newCustomerPhoto) fd.append('photo', newCustomerPhoto)
-      const res = await api.postForm('/customers', fd)
-      const created = { ...newCustomer, id: res.id, aqg_no: res.aqg_no }
+      let created
+      try {
+        const fd = new FormData()
+        Object.entries(newCustomer).forEach(([k, v]) => fd.append(k, v ?? ''))
+        if (newCustomerPhoto) fd.append('photo', newCustomerPhoto)
+        const res = await api.postForm('/customers', fd)
+        created = { ...newCustomer, id: res.id, aqg_no: res.aqg_no }
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 0) {
+          const queued = await queueOfflineCustomerCreate(newCustomer)
+          created = queued.customer
+        } else {
+          throw err
+        }
+      }
       setNominee(newNominee)
       setPhoto(newCustomerPhoto)
       setSelectRefreshKey((k) => k + 1)
@@ -293,8 +314,11 @@ export default function BillForm() {
     try {
       const payload = {
         branch_id: Number(branchId),
+        branch_name: branches.find((b) => Number(b.id) === Number(branchId))?.name || '',
         bill_date: billDate,
         customer_id: customerId || undefined,
+        customer_name: customer.name || '',
+        customer_mobile: customer.mobile || '',
         customer: customerId ? undefined : customer,
         id_proof_type: customer.id_proof_type,
         id_proof_number: customer.id_proof_number,

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { api } from '../../api/client'
+import { api, ApiError } from '../../api/client'
+import { getDb } from '../../offline/db'
 import { useAuth } from '../../context/AuthContext'
 import { useSettings } from '../../hooks/useSettings'
 import { formatINR, formatWeight, formatDate } from '../../utils/format'
@@ -82,15 +83,106 @@ export default function BillView() {
   const { isAdmin } = useAuth()
   const { settings } = useSettings()
   const [bill, setBill] = useState(null)
+  const [offline, setOffline] = useState(false)
+  const [notFound, setNotFound] = useState(false)
   const [template, setTemplate] = useState('A4')
   const [showEdit, setShowEdit] = useState(false)
   const [showCancel, setShowCancel] = useState(false)
 
-  function load() {
-    api.get(`/bills/${id}`).then((res) => {
-      setBill(res.bill)
-      setTemplate(res.bill.default_print_size || 'A4')
+  async function loadOffline() {
+    const db = await getDb()
+    const [branches, customers] = await Promise.all([db.getAll('branches'), db.getAll('customers')])
+    const brMap = new Map(branches.map((b) => [Number(b.id), b]))
+    const custMap = new Map(customers.map((c) => [Number(c.id), c]))
+
+    if (String(id).startsWith('pending-')) {
+      const uuid = String(id).slice('pending-'.length)
+      const pending = await db.get('outbox', uuid)
+      if (!pending) {
+        setNotFound(true)
+        return
+      }
+      const br = brMap.get(Number(pending.branch_id))
+      const cust = pending.customer_id ? custMap.get(Number(pending.customer_id)) : pending.customer
+      const totalGross = (pending.items || []).reduce((s, it) => s + Number(it.gross_weight || 0), 0)
+      const totalStone = (pending.items || []).reduce((s, it) => s + Number(it.stone_weight || 0), 0)
+      const totalNet = Math.max(0, totalGross - totalStone)
+      setOffline(true)
+      setBill({
+        ...pending,
+        id: pending.uuid,
+        bill_no: 'PENDING SYNC',
+        status: 'pending',
+        branch_name: br?.name || pending.branch_name || '—',
+        branch_phone: br?.phone || '',
+        default_print_size: br?.default_print_size || 'A4',
+        customer_name: cust?.name || pending.customer_name || '—',
+        customer_mobile: cust?.mobile || pending.customer_mobile || '—',
+        aqg_no: cust?.aqg_no || 'OFFLINE',
+        customer_address: cust?.address || '',
+        occupation: cust?.occupation || '',
+        dob: cust?.dob || '',
+        customer_email: cust?.email || '',
+        total_gross_weight: totalGross,
+        total_stone_weight: totalStone,
+        total_net_weight: totalNet,
+        calculated_total: pending.final_amount,
+        final_amount_formatted: formatINR(pending.final_amount),
+        final_amount_words: '',
+        items: (pending.items || []).map((it, i) => ({
+          ...it,
+          id: i + 1,
+          net_weight: Math.max(0, Number(it.gross_weight || 0) - Number(it.stone_weight || 0)),
+        })),
+      })
+      setTemplate(br?.default_print_size || 'A4')
+      return
+    }
+
+    const cached = await db.get('bills', Number(id))
+    if (!cached) {
+      setNotFound(true)
+      return
+    }
+    const br = brMap.get(Number(cached.branch_id))
+    const cust = custMap.get(Number(cached.customer_id))
+    setOffline(true)
+    setBill({
+      ...cached,
+      branch_name: cached.branch_name || br?.name || '—',
+      branch_phone: cached.branch_phone || br?.phone || '',
+      default_print_size: cached.default_print_size || br?.default_print_size || 'A4',
+      customer_name: cached.customer_name || cust?.name || '—',
+      customer_mobile: cached.customer_mobile || cust?.mobile || '—',
+      aqg_no: cached.aqg_no || cust?.aqg_no || '—',
+      customer_address: cached.customer_address || cust?.address || '',
+      occupation: cached.occupation || cust?.occupation || '',
+      dob: cached.dob || cust?.dob || '',
+      customer_email: cached.customer_email || cust?.email || '',
+      final_amount_formatted: cached.final_amount_formatted || formatINR(cached.final_amount),
+      final_amount_words: cached.final_amount_words || '',
+      items: cached.items || [],
     })
+    setTemplate(cached.default_print_size || br?.default_print_size || 'A4')
+  }
+
+  function load() {
+    if (String(id).startsWith('pending-')) {
+      loadOffline()
+      return
+    }
+    api
+      .get(`/bills/${id}`)
+      .then((res) => {
+        setOffline(false)
+        setBill(res.bill)
+        setTemplate(res.bill.default_print_size || 'A4')
+      })
+      .catch(async (err) => {
+        if (err instanceof ApiError && err.status === 0) {
+          await loadOffline()
+        }
+      })
   }
   useEffect(load, [id])
 
@@ -106,6 +198,7 @@ export default function BillView() {
     styleTag.textContent = `@page { size: ${tpl.pageSize}; margin: ${margin}; }`
   }, [template])
 
+  if (notFound) return <div className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">Bill not found in offline cache.</div>
   if (!bill) return <div className="text-gray-400">Loading…</div>
 
   const tpl = TEMPLATES[template]
@@ -120,7 +213,7 @@ export default function BillView() {
             {Object.entries(TEMPLATES).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
           </select>
           <button className="btn-outline" onClick={() => window.print()}>🖨 Print</button>
-          {isAdmin && bill.status === 'active' && (
+          {isAdmin && bill.status === 'active' && !offline && (
             <>
               <button className="btn-outline" onClick={() => setShowEdit(true)}>Edit Amount</button>
               <button className="btn-danger" onClick={() => setShowCancel(true)}>Cancel Bill</button>
@@ -128,6 +221,12 @@ export default function BillView() {
           )}
         </div>
       </div>
+
+      {offline && (
+        <div className="no-print rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-700">
+          Offline mode — showing {bill.status === 'pending' ? 'pending offline bill (not yet synced)' : 'cached bill'}. Editing and cancellation require an internet connection.
+        </div>
+      )}
 
       {bill.status === 'cancelled' && (
         <div className="no-print rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">

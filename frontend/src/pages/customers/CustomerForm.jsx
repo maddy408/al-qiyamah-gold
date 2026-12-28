@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { api } from '../../api/client'
+import { api, ApiError } from '../../api/client'
 import { lookupCustomerByMobile } from '../../api/customers'
+import { getDb } from '../../offline/db'
+import { queueOfflineCustomerCreate, queueOfflineCustomerUpdate } from '../../offline/sync'
 import { useSettings, csvList } from '../../hooks/useSettings'
 
 const empty = {
@@ -21,14 +23,29 @@ export default function CustomerForm() {
 
   useEffect(() => {
     if (isEdit) {
-      api.get(`/customers/${id}`).then((res) => {
-        const c = res.customer || {}
-        const next = { ...empty }
-        for (const k of Object.keys(empty)) {
-          next[k] = c[k] ?? ''
-        }
-        setForm(next)
-      })
+      api
+        .get(`/customers/${id}`)
+        .then((res) => {
+          const c = res.customer || {}
+          const next = { ...empty }
+          for (const k of Object.keys(empty)) {
+            next[k] = c[k] ?? ''
+          }
+          setForm(next)
+        })
+        .catch(async (err) => {
+          if (err instanceof ApiError && err.status === 0) {
+            const db = await getDb()
+            const c = await db.get('customers', Number(id))
+            if (c) {
+              const next = { ...empty }
+              for (const k of Object.keys(empty)) {
+                next[k] = c[k] ?? ''
+              }
+              setForm(next)
+            }
+          }
+        })
     }
   }, [id, isEdit])
 
@@ -61,14 +78,31 @@ export default function CustomerForm() {
       if (isEdit) {
         // PHP doesn't populate $_POST/$_FILES for multipart PUT bodies, so edits
         // (no photo re-upload yet) go as plain JSON over PUT.
-        await api.put(`/customers/${id}`, form)
+        try {
+          await api.put(`/customers/${id}`, form)
+        } catch (err) {
+          if (err instanceof ApiError && err.status === 0) {
+            await queueOfflineCustomerUpdate(id, form)
+          } else {
+            throw err
+          }
+        }
         navigate(`/customers/${id}`)
       } else {
-        const fd = new FormData()
-        Object.entries(form).forEach(([k, v]) => fd.append(k, v ?? ''))
-        if (photo) fd.append('photo', photo)
-        const res = await api.postForm('/customers', fd)
-        navigate(`/customers/${res.id}`)
+        try {
+          const fd = new FormData()
+          Object.entries(form).forEach(([k, v]) => fd.append(k, v ?? ''))
+          if (photo) fd.append('photo', photo)
+          const res = await api.postForm('/customers', fd)
+          navigate(`/customers/${res.id}`)
+        } catch (err) {
+          if (err instanceof ApiError && err.status === 0) {
+            const { customer: localCust } = await queueOfflineCustomerCreate(form)
+            navigate(`/customers/${localCust.id}`)
+          } else {
+            throw err
+          }
+        }
       }
     } catch (err) {
       setError(err.message)

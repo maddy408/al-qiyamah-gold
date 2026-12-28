@@ -8,6 +8,11 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
+      devOptions: {
+        enabled: true,
+        type: 'module',
+        navigateFallback: 'index.html',
+      },
       includeAssets: ['apple-touch-icon.png'],
       manifest: {
         name: 'Al Qiyamah Gold — Billing',
@@ -26,11 +31,24 @@ export default defineConfig({
         // Never cache API calls in the SW itself — the app's own IndexedDB queue
         // (src/offline) is the source of truth for offline billing data; the SW
         // only needs to keep the app shell available offline.
+        navigateFallback: '/index.html',
+        navigateFallbackAllowlist: [/^\/.*/],
         navigateFallbackDenylist: [/^\/api\//],
         runtimeCaching: [
           {
             urlPattern: ({ url }) => url.pathname.startsWith('/api/'),
             handler: 'NetworkOnly',
+          },
+          {
+            urlPattern: ({ url, request }) =>
+              request.method === 'GET' &&
+              url.origin === self.location.origin &&
+              !url.pathname.startsWith('/api/'),
+            handler: 'NetworkFirst',
+            options: {
+              cacheName: 'aqg-app-runtime',
+              networkTimeoutSeconds: 3,
+            },
           },
         ],
       },

@@ -12,7 +12,8 @@ import {
   CartesianGrid,
 } from 'recharts'
 import dayjs from 'dayjs'
-import { api } from '../../api/client'
+import { api, ApiError } from '../../api/client'
+import { getOfflineReports } from '../../offline/cache'
 import { useBranchFilter } from '../../context/BranchFilterContext'
 import { formatINR, formatWeight, formatDate } from '../../utils/format'
 
@@ -232,6 +233,8 @@ export default function Reports() {
   const [monthlyRaw, setMonthlyRaw] = useState([])
   const [branchComparison, setBranchComparison] = useState([])
   const [cancelledEdited, setCancelledEdited] = useState({ cancelled: [], edited: [] })
+  const [offline, setOffline] = useState(false)
+  const [syncedAt, setSyncedAt] = useState(null)
   const [loadedKey, setLoadedKey] = useState('')
 
   const requestKey = `${from}|${to}|${branchId ?? ''}`
@@ -250,12 +253,24 @@ export default function Reports() {
     Promise.all(requests)
       .then(([sumRes, monthRes, ceRes, branchRes]) => {
         if (cancelled) return
+        setOffline(false)
         setSummary(sumRes)
         setMonthlyRaw(monthRes?.rows || [])
         setCancelledEdited(ceRes || { cancelled: [], edited: [] })
         setBranchComparison(branchRes?.rows || [])
       })
-      .catch(() => {})
+      .catch(async (err) => {
+        if (err instanceof ApiError && err.status === 0) {
+          const cached = await getOfflineReports({ branchId, from, to })
+          if (cancelled) return
+          setOffline(true)
+          setSyncedAt(cached.synced_at)
+          setSummary(cached.summary)
+          setMonthlyRaw(cached.monthly)
+          setCancelledEdited(cached.cancelledEdited)
+          setBranchComparison(cached.branchComparison)
+        }
+      })
       .finally(() => {
         if (!cancelled) setLoadedKey(requestKey)
       })
@@ -317,6 +332,11 @@ export default function Reports() {
 
   return (
     <div className="w-full space-y-4">
+      {offline && (
+        <div className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-700">
+          Offline mode — showing cached report data{syncedAt ? ` (last synced ${dayjs(syncedAt).format('DD MMM, HH:mm')})` : ''}.
+        </div>
+      )}
       {/* Header & Filters Toolbar */}
       <div className="card flex flex-col gap-3 px-5 py-3.5 xl:flex-row xl:items-center xl:justify-between">
         <div className="flex items-center gap-3">

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { api } from '../../api/client'
+import { api, ApiError } from '../../api/client'
+import { getDb } from '../../offline/db'
 
 const empty = { code: '', name: '', name_ta: '', address: '', phone: '', is_main: false, default_print_size: 'A4' }
 
@@ -8,10 +9,23 @@ export default function Branches({ embedded = false }) {
   const [branches, setBranches] = useState([])
   const [form, setForm] = useState(empty)
   const [editingId, setEditingId] = useState(null)
+  const [offline, setOffline] = useState(false)
   const [error, setError] = useState('')
 
   function load() {
-    api.get('/branches').then((res) => setBranches(res.branches))
+    api
+      .get('/branches')
+      .then((res) => {
+        setOffline(false)
+        setBranches(res.branches)
+      })
+      .catch(async (err) => {
+        if (err instanceof ApiError && err.status === 0) {
+          setOffline(true)
+          const db = await getDb()
+          setBranches(await db.getAll('branches'))
+        }
+      })
   }
   useEffect(load, [])
 
@@ -39,6 +53,11 @@ export default function Branches({ embedded = false }) {
 
   const content = (
     <div className="space-y-6">
+      {offline && (
+        <div className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-700">
+          Offline mode — showing cached branches. Adding or editing branches requires an internet connection.
+        </div>
+      )}
       <div className="overflow-x-auto">
         <table className="table-base">
           <thead>

@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts'
 import dayjs from 'dayjs'
-import { api } from '../api/client'
+import { api, ApiError } from '../api/client'
+import { getOfflineBranchDashboard } from '../offline/cache'
 import { useAuth } from '../context/AuthContext'
 import { useBranchFilter } from '../context/BranchFilterContext'
 import HeadOfficeDashboard from '../components/HeadOfficeDashboard'
@@ -231,6 +232,8 @@ function BranchManagerDashboard() {
   const [summary, setSummary] = useState(null)
   const [monthly, setMonthly] = useState([])
   const [months, setMonths] = useState(6)
+  const [offline, setOffline] = useState(false)
+  const [syncedAt, setSyncedAt] = useState(null)
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
@@ -243,6 +246,7 @@ function BranchManagerDashboard() {
       api.get(`/reports/monthly?months=${months}${qs}`),
     ])
       .then(([s, m]) => {
+        setOffline(false)
         setSummary(s)
         setMonthly(
           (m.rows || []).map((r) => ({
@@ -252,7 +256,21 @@ function BranchManagerDashboard() {
           }))
         )
       })
-      .catch(() => {})
+      .catch(async (err) => {
+        if (err instanceof ApiError && err.status === 0) {
+          const cached = await getOfflineBranchDashboard({ branchId, months })
+          setOffline(true)
+          setSyncedAt(cached.synced_at)
+          setSummary(cached.summary)
+          setMonthly(
+            (cached.monthly || []).map((r) => ({
+              ...r,
+              label: dayjs(r.month + '-01').format('MMM'),
+              total_amount: Number(r.total_amount),
+            }))
+          )
+        }
+      })
       .finally(() => setLoading(false))
   }, [branchId, months])
 
@@ -302,6 +320,12 @@ function BranchManagerDashboard() {
           </Link>
         </div>
       </div>
+
+      {offline && (
+        <div className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-700">
+          Offline mode — showing cached dashboard data{syncedAt ? ` (last synced ${dayjs(syncedAt).format('DD MMM, HH:mm')})` : ''}.
+        </div>
+      )}
 
       {loading ? (
         <div className="py-12 text-center text-sm text-gray-400">Loading…</div>

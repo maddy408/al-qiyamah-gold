@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState } from 'react'
-import { api } from '../api/client'
+import { api, ApiError } from '../api/client'
+import { getDb } from '../offline/db'
 import { useAuth } from './AuthContext'
 
 const BranchFilterContext = createContext(null)
@@ -22,7 +23,15 @@ export function BranchFilterProvider({ children }) {
 
   useEffect(() => {
     if (!user) return
-    api.get('/branches').then((res) => setBranches(res.branches)).catch(() => {})
+    api
+      .get('/branches')
+      .then((res) => setBranches(res.branches))
+      .catch(async (err) => {
+        if (err instanceof ApiError && err.status === 0) {
+          const db = await getDb()
+          setBranches(await db.getAll('branches'))
+        }
+      })
   }, [user])
 
   return (

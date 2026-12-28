@@ -185,6 +185,16 @@ final class BillController
         }
         $amountEdited = abs($finalAmount - $totals['calc_total']) > 0.004 ? 1 : 0;
 
+        $offlineCreatedAt = null;
+        if (!empty($input['offline_created_at'])) {
+            try {
+                $dt = new \DateTimeImmutable((string) $input['offline_created_at']);
+                $offlineCreatedAt = $dt->setTimezone(new \DateTimeZone(date_default_timezone_get()))->format('Y-m-d H:i:s');
+            } catch (\Throwable $e) {
+                $offlineCreatedAt = null;
+            }
+        }
+
         $billNo = $input['bill_no'] ?? null;
         $pdo->beginTransaction();
         try {
@@ -218,7 +228,7 @@ final class BillController
                 $amountEdited ? $user['id'] : null, $amountEdited ? date('Y-m-d H:i:s') : null,
                 IndianNumber::toWords($finalAmount),
                 $user['id'], $input['device_id'] ?? null, !empty($input['created_offline']) ? 1 : 0,
-                $input['offline_created_at'] ?? null,
+                $offlineCreatedAt,
             ]);
             $billId = (int) $pdo->lastInsertId();
 

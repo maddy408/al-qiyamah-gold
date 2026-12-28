@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { api } from '../../api/client'
+import { api, ApiError } from '../../api/client'
+import { getDb } from '../../offline/db'
 
 export default function CustomerList() {
   const [q, setQ] = useState('')
   const [rows, setRows] = useState([])
   const [total, setTotal] = useState(0)
   const [page, setPage] = useState(1)
+  const [offline, setOffline] = useState(false)
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
@@ -17,8 +19,28 @@ export default function CustomerList() {
         .then((res) => {
           setRows(res.customers)
           setTotal(res.total)
+          setOffline(false)
         })
-        .catch(() => {})
+        .catch(async (err) => {
+          if (err instanceof ApiError && err.status === 0) {
+            setOffline(true)
+            const db = await getDb()
+            const all = await db.getAll('customers')
+            const term = q.trim().toLowerCase()
+            const filtered = term
+              ? all.filter(
+                  (c) =>
+                    (c.name || '').toLowerCase().includes(term) ||
+                    (c.mobile || '').includes(term) ||
+                    (c.aqg_no || '').toLowerCase().includes(term)
+                )
+              : all
+            filtered.sort((a, b) => Number(b.id) - Number(a.id))
+            const start = (page - 1) * 25
+            setRows(filtered.slice(start, start + 25))
+            setTotal(filtered.length)
+          }
+        })
         .finally(() => setLoading(false))
     }, 300)
     return () => clearTimeout(t)
@@ -30,6 +52,12 @@ export default function CustomerList() {
         <h1 className="text-xl font-semibold">Customers</h1>
         <Link to="/customers/new" className="btn-primary">+ Add Customer</Link>
       </div>
+
+      {offline && (
+        <div className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-700">
+          Offline mode — showing cached customers. New customers or edits will sync when you reconnect.
+        </div>
+      )}
 
       <input
         className="input max-w-sm"
