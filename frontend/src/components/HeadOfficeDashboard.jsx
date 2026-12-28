@@ -114,10 +114,11 @@ function KpiIcon({ type }) {
   }
 }
 
-function KpiSummaryCard({ label, value, subtext, type }) {
+function KpiSummaryCard({ label, value, subtext, type, to }) {
   return (
-    <div
-      className="relative flex min-h-[112px] items-center overflow-hidden rounded-2xl border border-[#F5D3E6] px-4 py-3.5 shadow-[0_4px_16px_rgba(180,20,90,0.05)]"
+    <Link
+      to={to}
+      className="group relative flex min-h-[112px] cursor-pointer items-center overflow-hidden rounded-2xl border border-[#F5D3E6] px-4 py-3.5 shadow-[0_4px_16px_rgba(180,20,90,0.05)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#E6096F]/45 hover:shadow-[0_10px_24px_rgba(230,9,111,0.12)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E6096F]"
       style={{
         background: 'linear-gradient(180deg, #FFFFFF 0%, #FDF5FA 56%, #FCE0F1 100%)',
       }}
@@ -138,7 +139,7 @@ function KpiSummaryCard({ label, value, subtext, type }) {
 
       <div className="relative z-10 flex w-full items-center gap-3">
         <div
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full shadow-[0_4px_10px_rgba(230,9,111,0.28)]"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full shadow-[0_4px_10px_rgba(230,9,111,0.28)] transition-transform duration-200 group-hover:scale-105"
           style={{ background: 'linear-gradient(135deg, #FF2A87 0%, #E6096F 55%, #C6045C 100%)' }}
         >
           <KpiIcon type={type} />
@@ -151,7 +152,7 @@ function KpiSummaryCard({ label, value, subtext, type }) {
           <div className="mt-0.5 truncate text-[11.5px] text-[#6B7280]">{subtext}</div>
         </div>
       </div>
-    </div>
+    </Link>
   )
 }
 
@@ -282,6 +283,9 @@ export default function HeadOfficeDashboard() {
   const recentBills = data?.recent_bills || []
 
   const branchScopeLabel = selectedBranch ? selectedBranch.name : 'All Branches'
+  const { from: periodFrom, to: periodTo } = useMemo(() => getPeriodDates(periodKey), [periodKey])
+  const billsHref = `/bills?from=${periodFrom}&to=${periodTo}`
+  const reportsHref = `/reports?period=${periodKey}&from=${periodFrom}&to=${periodTo}`
 
   return (
     <div className="space-y-4">
@@ -347,30 +351,35 @@ export default function HeadOfficeDashboard() {
               value={Number(periodTotals.bill_count || 0).toLocaleString('en-IN')}
               subtext={branchScopeLabel}
               type="bills"
+              to={billsHref}
             />
             <KpiSummaryCard
               label="Total Amount"
               value={formatINR(periodTotals.total_amount)}
               subtext="Purchase Value"
               type="amount"
+              to={reportsHref}
             />
             <KpiSummaryCard
               label="Net Weight"
               value={formatWeight(periodTotals.net_weight)}
               subtext="Total Gold"
               type="net"
+              to={reportsHref}
             />
             <KpiSummaryCard
               label="Stone Weight"
               value={formatWeight(periodTotals.stone_weight)}
               subtext="Total Stone"
               type="stone"
+              to={reportsHref}
             />
             <KpiSummaryCard
               label="Total Customers"
               value={Number(periodTotals.customer_count || 0).toLocaleString('en-IN')}
               subtext={selectedBranch ? selectedBranch.name : 'Across Branches'}
               type="customers"
+              to="/customers"
             />
           </div>
 

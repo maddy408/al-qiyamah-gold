@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { api, ApiError } from '../../api/client'
 import { useBranchFilter } from '../../context/BranchFilterContext'
 import { getDb } from '../../offline/db'
@@ -8,9 +8,10 @@ import { formatINR, formatDate, formatWeight } from '../../utils/format'
 
 export default function BillList() {
   const { branchId } = useBranchFilter()
+  const [searchParams] = useSearchParams()
   const [q, setQ] = useState('')
-  const [from, setFrom] = useState('')
-  const [to, setTo] = useState('')
+  const [from, setFrom] = useState(() => searchParams.get('from') || '')
+  const [to, setTo] = useState(() => searchParams.get('to') || '')
   const [status, setStatus] = useState('')
   const [rows, setRows] = useState([])
   const [pending, setPending] = useState([])

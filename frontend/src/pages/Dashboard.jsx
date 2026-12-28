@@ -90,12 +90,13 @@ function WatermarkIcon({ type, color }) {
   }
 }
 
-function StatCard({ label, value, type, variant }) {
+function StatCard({ label, value, type, variant, to }) {
   const isPink = variant === 'pink'
   return (
-    <div
-      className={`relative flex h-[122px] items-center overflow-hidden rounded-2xl border px-5 shadow-[0_4px_16px_rgba(180,20,90,0.04)] ${
-        isPink ? 'border-[#F5D3E6]' : 'border-[#F6E2BA]'
+    <Link
+      to={to}
+      className={`group relative flex h-[122px] cursor-pointer items-center overflow-hidden rounded-2xl border px-5 shadow-[0_4px_16px_rgba(180,20,90,0.04)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgba(230,9,111,0.12)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E6096F] ${
+        isPink ? 'border-[#F5D3E6] hover:border-[#E6096F]/45' : 'border-[#F6E2BA] hover:border-[#D4A017]/60'
       }`}
       style={{
         background: isPink
@@ -118,13 +119,13 @@ function StatCard({ label, value, type, variant }) {
       </svg>
 
       {/* Watermark on bottom right */}
-      <div className="pointer-events-none absolute right-3.5 bottom-2.5 opacity-45">
+      <div className="pointer-events-none absolute right-3.5 bottom-2.5 opacity-45 transition-opacity duration-200 group-hover:opacity-65">
         <WatermarkIcon type={type} color={isPink ? '#EA7EB0' : '#E5B454'} />
       </div>
 
       <div className="relative z-10 flex items-center gap-3.5">
         <div
-          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full shadow-[0_4px_10px_rgba(230,9,111,0.28)]"
+          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full shadow-[0_4px_10px_rgba(230,9,111,0.28)] transition-transform duration-200 group-hover:scale-105"
           style={{ background: 'linear-gradient(135deg, #FF2A87 0%, #E6096F 55%, #C6045C 100%)' }}
         >
           <StatCardIcon type={type} />
@@ -134,7 +135,7 @@ function StatCard({ label, value, type, variant }) {
           <div className="mt-0.5 text-[27px] font-bold leading-tight tracking-tight text-[#111827]">{value}</div>
         </div>
       </div>
-    </div>
+    </Link>
   )
 }
 
@@ -260,6 +261,11 @@ function BranchManagerDashboard() {
   const periodTitle =
     months === 6 ? 'Last 6 months — purchase value' : months === 12 ? 'Last 1 year — purchase value' : 'Last 2 years — purchase value'
 
+  const monthFrom = dayjs().startOf('month').format('YYYY-MM-DD')
+  const monthTo = dayjs().format('YYYY-MM-DD')
+  const billsHref = `/bills?from=${monthFrom}&to=${monthTo}`
+  const reportsHref = `/reports?period=this_month&from=${monthFrom}&to=${monthTo}`
+
   return (
     <div className="space-y-5">
       {/* Page Title & Action */}
@@ -303,10 +309,10 @@ function BranchManagerDashboard() {
         <>
           {/* 4 Summary Cards */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <StatCard label="Bills this month" value={summary?.totals.bill_count ?? 0} type="bills" variant="pink" />
-            <StatCard label="Amount paid this month" value={formatINR(summary?.totals.total_amount)} type="amount" variant="gold" />
-            <StatCard label="Net weight purchased" value={formatWeight(summary?.totals.net_weight)} type="net" variant="pink" />
-            <StatCard label="Stone weight deducted" value={formatWeight(summary?.totals.stone_weight)} type="stone" variant="gold" />
+            <StatCard label="Bills this month" value={summary?.totals.bill_count ?? 0} type="bills" variant="pink" to={billsHref} />
+            <StatCard label="Amount paid this month" value={formatINR(summary?.totals.total_amount)} type="amount" variant="gold" to={reportsHref} />
+            <StatCard label="Net weight purchased" value={formatWeight(summary?.totals.net_weight)} type="net" variant="pink" to={reportsHref} />
+            <StatCard label="Stone weight deducted" value={formatWeight(summary?.totals.stone_weight)} type="stone" variant="gold" to={reportsHref} />
           </div>
 
           {/* Purchase Chart Card */}

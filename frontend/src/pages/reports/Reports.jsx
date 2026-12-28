@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import {
   BarChart,
   Bar,
@@ -216,10 +217,17 @@ function ChartTooltip({ active, payload, mode }) {
 
 export default function Reports() {
   const { branchId } = useBranchFilter()
-  const initialRange = useMemo(() => getPresetRange('this_month'), [])
+  const [searchParams] = useSearchParams()
+  const initialPreset = searchParams.get('period') || 'this_month'
+  const initialRange = useMemo(() => {
+    const qFrom = searchParams.get('from')
+    const qTo = searchParams.get('to')
+    if (qFrom && qTo) return { from: qFrom, to: qTo }
+    return getPresetRange(initialPreset)
+  }, [initialPreset, searchParams])
   const [from, setFrom] = useState(initialRange.from)
   const [to, setTo] = useState(initialRange.to)
-  const [activePreset, setActivePreset] = useState('this_month')
+  const [activePreset, setActivePreset] = useState(initialPreset)
   const [summary, setSummary] = useState(null)
   const [monthlyRaw, setMonthlyRaw] = useState([])
   const [branchComparison, setBranchComparison] = useState([])
