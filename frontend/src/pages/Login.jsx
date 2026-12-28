@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate, useParams, Navigate, Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { api } from '../api/client'
-import logo from '../assets/images/logo.svg'
+import logo from '../assets/images/logo.jpg'
 
 export default function Login() {
   const { user, login } = useAuth()

@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
-import { getOutboxCount } from '../offline/sync'
-import { onSyncStatus, isOnline, pushOutbox } from '../offline/sync'
+import { getOutboxCount, onSyncStatus, isOnline, pushOutbox } from '../offline/sync'
 
 export default function SyncStatusBadge() {
   const [online, setOnline] = useState(isOnline())
@@ -28,13 +27,15 @@ export default function SyncStatusBadge() {
       type="button"
       onClick={() => pushOutbox().catch(() => {})}
       title={pending ? `${pending} bill(s) waiting to sync — click to retry now` : 'All bills synced'}
-      className={`flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium ${
-        online ? 'bg-green-50 text-green-700' : 'bg-amber-50 text-amber-700'
+      className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-[13px] font-medium shadow-[0_2px_6px_rgba(0,0,0,0.03)] transition-colors cursor-pointer ${
+        online
+          ? 'border-[#DCEFE2] bg-white/95 text-[#15803D]'
+          : 'border-amber-200 bg-amber-50 text-amber-700'
       }`}
     >
-      <span className={`h-2 w-2 rounded-full ${online ? 'bg-green-500' : 'bg-amber-500'}`} />
-      {online ? 'Online' : 'Offline'}
-      {pending > 0 && <span className="ml-1 rounded-full bg-white/70 px-1.5">{pending} pending</span>}
+      <span className={`h-2 w-2 rounded-full ${online ? 'bg-[#22C55E]' : 'bg-amber-500'}`} />
+      <span>{online ? 'Online' : 'Offline'}</span>
+      {pending > 0 && <span className="ml-0.5 rounded-full bg-green-100 px-1.5 text-[11px]">{pending} pending</span>}
     </button>
   )
 }

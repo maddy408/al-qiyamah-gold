@@ -51,7 +51,7 @@ export default function BillList() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h1 className="text-xl font-semibold">Bills</h1>
+        <h1 className="text-xl font-semibold text-brand-magenta">Bills</h1>
         <Link to="/bills/new" className="btn-primary">+ New Purchase</Link>
       </div>
 
@@ -107,7 +107,7 @@ export default function BillList() {
               <tr><td colSpan={8} className="py-6 text-center text-gray-400">No bills found</td></tr>
             ) : rows.map((b) => (
               <tr key={b.id}>
-                <td className="font-mono text-xs">{b.bill_no}</td>
+                <td className="font-mono text-xs font-semibold text-brand-magenta">{b.bill_no}</td>
                 <td>{formatDate(b.bill_date)}</td>
                 <td>{b.branch_name || '—'}</td>
                 <td>{b.customer_name} <span className="text-gray-400">({b.customer_mobile})</span></td>

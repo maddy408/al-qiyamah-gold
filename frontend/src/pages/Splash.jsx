@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
-import logo from '../assets/images/logo.svg'
+import logo from '../assets/images/logo.jpg'
 
 const SPLASH_MS = 3000
 

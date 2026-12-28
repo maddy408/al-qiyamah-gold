@@ -5,13 +5,20 @@ import { useAuth } from './AuthContext'
 const BranchFilterContext = createContext(null)
 
 /**
- * Admin-only "which branch am I looking at" selector (null = all branches combined).
- * Managers never see this — their branch is fixed server-side from the session.
+ * "Which branch am I looking at" selector (null = all branches combined).
+ * Available to Head Office and all branch users for cross-branch viewing.
  */
 export function BranchFilterProvider({ children }) {
-  const { user, isAdmin } = useAuth()
+  const { user } = useAuth()
   const [branches, setBranches] = useState([])
-  const [branchId, setBranchId] = useState(null)
+  const userKey = `${user?.id ?? ''}:${user?.branch_id ?? ''}`
+  const [prevUserKey, setPrevUserKey] = useState(userKey)
+  const [branchId, setBranchId] = useState(() => user?.branch_id ?? null)
+
+  if (userKey !== prevUserKey) {
+    setPrevUserKey(userKey)
+    setBranchId(user?.branch_id ?? null)
+  }
 
   useEffect(() => {
     if (!user) return
@@ -19,7 +26,7 @@ export function BranchFilterProvider({ children }) {
   }, [user])
 
   return (
-    <BranchFilterContext.Provider value={{ branches, branchId: isAdmin ? branchId : user?.branch_id, setBranchId }}>
+    <BranchFilterContext.Provider value={{ branches, branchId, setBranchId }}>
       {children}
     </BranchFilterContext.Provider>
   )

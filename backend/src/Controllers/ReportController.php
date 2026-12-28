@@ -21,7 +21,7 @@ final class ReportController
     {
         $user = Auth::user();
         $pdo = Database::connection();
-        $branchId = Auth::resolveBranchId($user, isset($_GET['branch_id']) ? (int) $_GET['branch_id'] : null);
+        $branchId = Auth::resolveViewBranchId($user, isset($_GET['branch_id']) ? (int) $_GET['branch_id'] : null);
         [$from, $to] = self::dateRange();
 
         $where = ['bi.bill_date BETWEEN ? AND ?', "bi.status = 'active'"];
@@ -62,7 +62,7 @@ final class ReportController
     {
         $user = Auth::user();
         $pdo = Database::connection();
-        $branchId = Auth::resolveBranchId($user, isset($_GET['branch_id']) ? (int) $_GET['branch_id'] : null);
+        $branchId = Auth::resolveViewBranchId($user, isset($_GET['branch_id']) ? (int) $_GET['branch_id'] : null);
         $months = max(1, min(24, (int) ($_GET['months'] ?? 12)));
 
         $where = ["bi.status = 'active'", 'bi.bill_date >= DATE_SUB(CURDATE(), INTERVAL ? MONTH)'];
@@ -82,11 +82,10 @@ final class ReportController
         Response::ok(['rows' => $stmt->fetchAll()]);
     }
 
-    /** Admin-only branch-vs-branch comparison. */
+    /** Branch-vs-branch comparison (viewable by all authenticated users). */
     public static function branchComparison(): void
     {
-        $user = Auth::user();
-        Auth::requireAdmin($user);
+        Auth::user();
         [$from, $to] = self::dateRange();
         $pdo = Database::connection();
         $stmt = $pdo->prepare(
@@ -105,7 +104,7 @@ final class ReportController
     {
         $user = Auth::user();
         $pdo = Database::connection();
-        $branchId = Auth::resolveBranchId($user, isset($_GET['branch_id']) ? (int) $_GET['branch_id'] : null);
+        $branchId = Auth::resolveViewBranchId($user, isset($_GET['branch_id']) ? (int) $_GET['branch_id'] : null);
         [$from, $to] = self::dateRange();
 
         $where = ['bi.bill_date BETWEEN ? AND ?'];
@@ -143,7 +142,7 @@ final class ReportController
     {
         $user = Auth::user();
         $pdo = Database::connection();
-        $branchId = Auth::resolveBranchId($user, isset($_GET['branch_id']) ? (int) $_GET['branch_id'] : null);
+        $branchId = Auth::resolveViewBranchId($user, isset($_GET['branch_id']) ? (int) $_GET['branch_id'] : null);
         [$from, $to] = self::dateRange();
 
         $where = ['bi.bill_date BETWEEN ? AND ?'];
@@ -173,5 +172,175 @@ final class ReportController
         }
         fclose($out);
         exit;
+    }
+
+    /** Consolidated Head Office Overview Dashboard data (admin only). */
+    public static function headOfficeDashboard(): void
+    {
+        $user = Auth::user();
+        Auth::requireAdmin($user);
+        $pdo = Database::connection();
+
+        $branchId = isset($_GET['branch_id']) && $_GET['branch_id'] !== '' ? (int) $_GET['branch_id'] : null;
+        [$from, $to] = self::dateRange();
+        $months = max(1, min(24, (int) ($_GET['months'] ?? 6)));
+
+        // 1. Period totals
+        $where = ['bi.bill_date BETWEEN ? AND ?', "bi.status = 'active'"];
+        $params = [$from, $to];
+        if ($branchId) {
+            $where[] = 'bi.branch_id = ?';
+            $params[] = $branchId;
+        }
+        $whereSql = implode(' AND ', $where);
+
+        $totalsStmt = $pdo->prepare(
+            "SELECT COUNT(DISTINCT bi.id) AS bill_count,
+                    COALESCE(SUM(bi.final_amount), 0) AS total_amount,
+                    COALESCE(SUM(bi.total_gross_weight), 0) AS gross_weight,
+                    COALESCE(SUM(bi.total_stone_weight), 0) AS stone_weight,
+                    COALESCE(SUM(bi.total_net_weight), 0) AS net_weight
+             FROM bills bi WHERE $whereSql"
+        );
+        $totalsStmt->execute($params);
+        $periodTotals = $totalsStmt->fetch();
+
+        if ($branchId) {
+            $custStmt = $pdo->prepare(
+                "SELECT COUNT(DISTINCT c.id) FROM customers c
+                 WHERE c.home_branch_id = ?
+                    OR EXISTS (SELECT 1 FROM bills b WHERE b.customer_id = c.id AND b.branch_id = ? AND b.status = 'active')"
+            );
+            $custStmt->execute([$branchId, $branchId]);
+        } else {
+            $custStmt = $pdo->query("SELECT COUNT(*) FROM customers");
+        }
+        $periodTotals['customer_count'] = (int) $custStmt->fetchColumn();
+
+        // 2. Today's summary
+        $todayWhere = ['bi.bill_date = CURDATE()', "bi.status = 'active'"];
+        $todayParams = [];
+        if ($branchId) {
+            $todayWhere[] = 'bi.branch_id = ?';
+            $todayParams[] = $branchId;
+        }
+        $todayStmt = $pdo->prepare(
+            "SELECT COUNT(DISTINCT bi.id) AS bill_count,
+                    COALESCE(SUM(bi.final_amount), 0) AS total_amount,
+                    COALESCE(SUM(bi.total_net_weight), 0) AS net_weight
+             FROM bills bi WHERE " . implode(' AND ', $todayWhere)
+        );
+        $todayStmt->execute($todayParams);
+        $todayTotals = $todayStmt->fetch();
+
+        // 3. Branch-wise performance (all active branches for comparison)
+        $branchPerfStmt = $pdo->prepare(
+            "SELECT b.id AS branch_id, b.code AS branch_code, b.name AS branch_name, b.is_main,
+                    COUNT(DISTINCT bi.id) AS bill_count,
+                    COALESCE(SUM(bi.final_amount), 0) AS total_amount,
+                    COALESCE(SUM(bi.total_gross_weight), 0) AS gross_weight,
+                    COALESCE(SUM(bi.total_stone_weight), 0) AS stone_weight,
+                    COALESCE(SUM(bi.total_net_weight), 0) AS net_weight,
+                    COUNT(DISTINCT bi.customer_id) AS customer_count
+             FROM branches b
+             LEFT JOIN bills bi ON bi.branch_id = b.id AND bi.status = 'active' AND bi.bill_date BETWEEN ? AND ?
+             WHERE b.is_active = 1
+             GROUP BY b.id, b.code, b.name, b.is_main
+             ORDER BY b.is_main DESC, b.name ASC"
+        );
+        $branchPerfStmt->execute([$from, $to]);
+        $branchPerf = $branchPerfStmt->fetchAll();
+
+        // 4. Monthly branch performance
+        $mWhere = ["bi.status = 'active'", 'bi.bill_date >= DATE_SUB(DATE_FORMAT(CURDATE(), "%Y-%m-01"), INTERVAL ? MONTH)'];
+        $mParams = [$months - 1];
+        if ($branchId) {
+            $mWhere[] = 'bi.branch_id = ?';
+            $mParams[] = $branchId;
+        }
+        $monthlyStmt = $pdo->prepare(
+            "SELECT DATE_FORMAT(bi.bill_date, '%Y-%m') AS month,
+                    bi.branch_id,
+                    b.name AS branch_name,
+                    COUNT(*) AS bill_count,
+                    COALESCE(SUM(bi.final_amount), 0) AS total_amount,
+                    COALESCE(SUM(bi.total_net_weight), 0) AS net_weight
+             FROM bills bi
+             JOIN branches b ON b.id = bi.branch_id
+             WHERE " . implode(' AND ', $mWhere) . "
+             GROUP BY month, bi.branch_id, b.name
+             ORDER BY month ASC, bi.branch_id ASC"
+        );
+        $monthlyStmt->execute($mParams);
+        $monthlyByBranch = $monthlyStmt->fetchAll();
+
+        // 5. Purity-wise purchase summary
+        $purityStmt = $pdo->prepare(
+            "SELECT it.purity, COUNT(*) AS item_count,
+                    COALESCE(SUM(it.gross_weight), 0) AS gross_weight,
+                    COALESCE(SUM(it.stone_weight), 0) AS stone_weight,
+                    COALESCE(SUM(it.net_weight), 0) AS net_weight,
+                    COALESCE(SUM(it.amount), 0) AS amount
+             FROM bill_items it
+             JOIN bills bi ON bi.id = it.bill_id
+             WHERE $whereSql
+             GROUP BY it.purity
+             ORDER BY net_weight DESC"
+        );
+        $purityStmt->execute($params);
+        $byPurity = $purityStmt->fetchAll();
+
+        // 6. Business Insights (derived from actual branch & purity data)
+        $topBranch = null;
+        $mostActiveBranch = null;
+        foreach ($branchPerf as $bp) {
+            if ($branchId && (int) $bp['branch_id'] !== $branchId) {
+                continue;
+            }
+            if ((float) $bp['total_amount'] > 0 && ($topBranch === null || (float) $bp['total_amount'] > (float) $topBranch['total_amount'])) {
+                $topBranch = $bp;
+            }
+            if ((int) $bp['bill_count'] > 0 && ($mostActiveBranch === null || (int) $bp['bill_count'] > (int) $mostActiveBranch['bill_count'])) {
+                $mostActiveBranch = $bp;
+            }
+        }
+        $bestPurity = count($byPurity) > 0 ? $byPurity[0]['purity'] : null;
+
+        // 7. Recent Bills
+        $rWhere = ["bi.status = 'active'"];
+        $rParams = [];
+        if ($branchId) {
+            $rWhere[] = 'bi.branch_id = ?';
+            $rParams[] = $branchId;
+        }
+        $recentStmt = $pdo->prepare(
+            "SELECT bi.id, bi.bill_no, bi.branch_id, b.name AS branch_name,
+                    c.id AS customer_id, c.name AS customer_name,
+                    bi.bill_date, bi.created_at, bi.total_net_weight, bi.final_amount, bi.status
+             FROM bills bi
+             JOIN branches b ON b.id = bi.branch_id
+             JOIN customers c ON c.id = bi.customer_id
+             WHERE " . implode(' AND ', $rWhere) . "
+             ORDER BY bi.bill_date DESC, bi.id DESC
+             LIMIT 5"
+        );
+        $recentStmt->execute($rParams);
+        $recentBills = $recentStmt->fetchAll();
+
+        Response::ok([
+            'from' => $from,
+            'to' => $to,
+            'period_totals' => $periodTotals,
+            'today_totals' => $todayTotals,
+            'branch_performance' => $branchPerf,
+            'monthly_by_branch' => $monthlyByBranch,
+            'by_purity' => $byPurity,
+            'insights' => [
+                'top_branch' => $topBranch ? $topBranch['branch_name'] : null,
+                'most_active_branch' => $mostActiveBranch ? $mostActiveBranch['branch_name'] : null,
+                'best_purity' => $bestPurity ? ($bestPurity . ' Gold') : null,
+            ],
+            'recent_bills' => $recentBills,
+        ]);
     }
 }

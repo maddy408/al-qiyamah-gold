@@ -14,9 +14,7 @@ final class SettingsController
     {
         $user = Auth::user();
         $pdo = Database::connection();
-        $branchId = $user['role'] === 'admin'
-            ? (isset($_GET['branch_id']) ? (int) $_GET['branch_id'] : null)
-            : $user['branch_id'];
+        $branchId = isset($_GET['branch_id']) ? (int) $_GET['branch_id'] : $user['branch_id'];
 
         $stmt = $pdo->prepare('SELECT setting_key, setting_value FROM settings WHERE branch_id IS NULL OR branch_id = ? ORDER BY branch_id IS NULL DESC');
         $stmt->execute([$branchId]);

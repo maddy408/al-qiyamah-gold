@@ -90,6 +90,7 @@ $routes = [
     ['GET', '#^/api/sync/pull$#', fn() => SyncController::pull()],
 
     ['GET', '#^/api/reports/summary$#', fn() => ReportController::summary()],
+    ['GET', '#^/api/reports/head-office-dashboard$#', fn() => ReportController::headOfficeDashboard()],
     ['GET', '#^/api/reports/monthly$#', fn() => ReportController::monthly()],
     ['GET', '#^/api/reports/branch-comparison$#', fn() => ReportController::branchComparison()],
     ['GET', '#^/api/reports/cancelled-edited$#', fn() => ReportController::cancelledAndEdited()],

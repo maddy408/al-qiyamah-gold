@@ -18,7 +18,7 @@ function FieldRow({ label, value, labelWidth = 'w-[148px]', multiline = false })
     <div className="flex items-start leading-[1.5]">
       <span className={`${labelWidth} shrink-0 whitespace-nowrap`}>{label}</span>
       <span className="w-[16px] shrink-0 text-center">:</span>
-      <span className={`flex-1 font-medium text-gray-900 ${multiline ? 'whitespace-pre-line break-words' : 'break-words'}`}>
+      <span className={`flex-1 font-medium text-brand-magenta ${multiline ? 'whitespace-pre-line break-words' : 'break-words'}`}>
         {value || ''}
       </span>
     </div>
@@ -47,9 +47,9 @@ export default function OfficialPurchaseForm({ bill, settings }) {
   const termsToRender = dynamicTerms.length > 0 ? dynamicTerms : TERMS_LIST
 
   return (
-    <div className="font-tamil-serif text-[#111827] space-y-6 print:space-y-0">
+    <div className="font-tamil-serif text-brand-magenta space-y-6 print:space-y-0">
       {/* ==================== PAGE 1 ==================== */}
-      <section className="a4-form-page a4-form-page-break relative mx-auto flex w-[297mm] min-h-[209mm] flex-col justify-between border border-gray-300 bg-white px-[16mm] py-[11mm] shadow-sm">
+      <section className="a4-form-page a4-form-page-break relative mx-auto flex w-[297mm] min-h-[209mm] flex-col justify-between border border-brand-magenta/40 bg-white px-[16mm] py-[11mm] shadow-sm">
         {bill.status === 'cancelled' && (
           <div className="pointer-events-none absolute right-10 top-6 border-2 border-red-600 px-3 py-0.5 text-sm font-bold tracking-wider text-red-600">
             CANCELLED
@@ -59,25 +59,25 @@ export default function OfficialPurchaseForm({ bill, settings }) {
         <div>
           {/* Company Header */}
           <header className="text-center">
-            <h1 className="text-[22px] font-bold tracking-wide text-[#111827]">
+            <h1 className="text-[22px] font-bold tracking-wide text-brand-magenta">
               {companyNameTa}
             </h1>
-            <div className="mt-0.5 text-[13.5px] font-bold tracking-wider text-[#111827]">
+            <div className="mt-0.5 text-[13.5px] font-bold tracking-wider text-brand-magenta">
               CIN NO : {cinNo}
             </div>
             <div className="relative mt-1 flex items-center justify-center text-[11.5px]">
               <div className="flex items-baseline gap-1">
-                <span className="inline-block min-w-[34mm] border-b border-dotted border-gray-700 px-1.5 text-center font-medium">
+                <span className="inline-block min-w-[34mm] border-b border-dotted border-brand-magenta px-1.5 text-center font-medium">
                   {branchDisplay}
                 </span>
                 <span>கிளை, தொலைபேசி எண்</span>
-                <span className="inline-block min-w-[34mm] border-b border-dotted border-gray-700 px-1.5 text-center font-medium">
+                <span className="inline-block min-w-[34mm] border-b border-dotted border-brand-magenta px-1.5 text-center font-medium">
                   {branchPhone}
                 </span>
               </div>
               <div className="absolute right-0 top-0 flex items-baseline gap-1 text-[12px]">
                 <span>தேதி</span>
-                <span className="inline-block min-w-[26mm] border-b border-dotted border-gray-700 px-1 text-center font-medium">
+                <span className="inline-block min-w-[26mm] border-b border-dotted border-brand-magenta px-1 text-center font-medium">
                   {billDateStr}
                 </span>
               </div>
@@ -140,7 +140,7 @@ export default function OfficialPurchaseForm({ bill, settings }) {
         </div>
 
         {/* Declaration Box + Revenue Stamp */}
-        <div className="mt-4 border border-gray-800 px-3.5 py-2.5">
+        <div className="mt-4 border border-brand-magenta px-3.5 py-2.5">
           <div className="flex items-stretch gap-4">
             <div className="flex flex-1 flex-col justify-between">
               <div>
@@ -148,15 +148,15 @@ export default function OfficialPurchaseForm({ bill, settings }) {
                   உறுதி ஆவணம் :
                 </div>
                 <p className="text-[12px] leading-[1.65] text-justify">
-                  <span className="inline-block min-w-[140px] border-b border-dotted border-gray-800 px-2 text-center font-semibold">
+                  <span className="inline-block min-w-[140px] border-b border-dotted border-brand-magenta px-2 text-center font-semibold">
                     {bill.customer_name || ''}
                   </span>
                   {' '}ஆகிய நான் அல்கியாமா கோல்டு நிறுவனத்தில், எனக்கு சொந்தமான தங்க நகையின் மொத்த எடை{' '}
-                  <span className="inline-block min-w-[90px] border-b border-dotted border-gray-800 px-2 text-center font-semibold">
+                  <span className="inline-block min-w-[90px] border-b border-dotted border-brand-magenta px-2 text-center font-semibold">
                     {netWeightStr}
                   </span>
                   , இதை இன்றைய மார்க்கெட் மதிப்பிற்க்கு ரூ.{' '}
-                  <span className="inline-block min-w-[95px] border-b border-dotted border-gray-800 px-2 text-center font-semibold">
+                  <span className="inline-block min-w-[95px] border-b border-dotted border-brand-magenta px-2 text-center font-semibold">
                     {marketValuePlain}
                   </span>
                   {' '}என உறுதி அளிக்கிறேன்.
@@ -167,7 +167,7 @@ export default function OfficialPurchaseForm({ bill, settings }) {
               </div>
             </div>
 
-            <div className="flex w-[25mm] min-h-[26mm] shrink-0 flex-col items-center justify-center border border-gray-800 text-center text-[11px] font-semibold leading-snug">
+            <div className="flex w-[25mm] min-h-[26mm] shrink-0 flex-col items-center justify-center border border-brand-magenta text-center text-[11px] font-semibold leading-snug">
               <span>Revenue</span>
               <span>Stamp</span>
               <span>Rs.1/-</span>
@@ -177,7 +177,7 @@ export default function OfficialPurchaseForm({ bill, settings }) {
       </section>
 
       {/* ==================== PAGE 2 ==================== */}
-      <section className="a4-form-page mx-auto flex w-[297mm] min-h-[209mm] flex-col justify-between border border-gray-300 bg-white px-[16mm] py-[11mm] shadow-sm">
+      <section className="a4-form-page mx-auto flex w-[297mm] min-h-[209mm] flex-col justify-between border border-brand-magenta/40 bg-white px-[16mm] py-[11mm] shadow-sm">
         <div>
           <h2 className="mb-3.5 text-center text-[15.5px] font-bold underline underline-offset-4">
             நகை விற்க நிபந்தனைகள் :

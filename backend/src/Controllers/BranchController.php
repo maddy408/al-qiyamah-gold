@@ -13,15 +13,9 @@ final class BranchController
 {
     public static function list(): void
     {
-        $user = Auth::user();
+        Auth::user();
         $pdo = Database::connection();
-        if ($user['role'] === 'admin') {
-            $rows = $pdo->query('SELECT * FROM branches ORDER BY is_main DESC, name')->fetchAll();
-        } else {
-            $stmt = $pdo->prepare('SELECT * FROM branches WHERE id = ?');
-            $stmt->execute([$user['branch_id']]);
-            $rows = $stmt->fetchAll();
-        }
+        $rows = $pdo->query('SELECT * FROM branches ORDER BY is_main DESC, name')->fetchAll();
         Response::ok(['branches' => $rows]);
     }
 

@@ -73,9 +73,8 @@ final class Auth
     }
 
     /**
-     * Resolve the branch_id a request is allowed to act on.
-     * Admin may pass ?branch_id=; managers are ALWAYS pinned to their own branch
-     * from the session, regardless of any branch_id in the request.
+     * Resolve the branch_id a request is allowed to write/create on.
+     * Admin may pass branch_id; managers create bills under their own branch.
      */
     public static function resolveBranchId(array $user, ?int $requested): ?int
     {
@@ -83,5 +82,15 @@ final class Auth
             return $requested; // null = all branches
         }
         return $user['branch_id'];
+    }
+
+    /**
+     * Resolve the branch_id filter for viewing/reading data.
+     * All authenticated users (Head Office and every branch) can view all branches
+     * or filter by any specific branch_id.
+     */
+    public static function resolveViewBranchId(array $user, ?int $requested): ?int
+    {
+        return $requested; // null = all branches
     }
 }

@@ -1,7 +1,8 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { api } from '../../api/client'
 
-export default function ChangePassword() {
+export default function ChangePassword({ embedded = false }) {
   const [currentPassword, setCurrentPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
   const [error, setError] = useState('')
@@ -25,22 +26,58 @@ export default function ChangePassword() {
     }
   }
 
-  return (
-    <div className="max-w-sm">
-      <h1 className="mb-4 text-xl font-semibold">Change Password</h1>
-      <form onSubmit={handleSubmit} className="card space-y-4 p-6">
+  const formContent = (
+    <form onSubmit={handleSubmit} className="space-y-4">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <div>
           <label className="label">Current Password</label>
-          <input type="password" className="input" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} required />
+          <input
+            type="password"
+            className="input"
+            value={currentPassword}
+            onChange={(e) => setCurrentPassword(e.target.value)}
+            required
+          />
         </div>
         <div>
           <label className="label">New Password</label>
-          <input type="password" className="input" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} minLength={8} required />
+          <input
+            type="password"
+            className="input"
+            value={newPassword}
+            onChange={(e) => setNewPassword(e.target.value)}
+            minLength={8}
+            required
+          />
         </div>
-        {error && <div className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div>}
-        {success && <div className="rounded-md bg-green-50 px-3 py-2 text-sm text-green-700">Password changed.</div>}
-        <button className="btn-primary w-full" disabled={saving}>{saving ? 'Saving…' : 'Change Password'}</button>
-      </form>
+      </div>
+
+      {error && <div className="rounded-lg bg-red-50 px-3.5 py-2 text-sm text-red-700">{error}</div>}
+      {success && <div className="rounded-lg bg-emerald-50 px-3.5 py-2 text-sm text-emerald-700">Password changed.</div>}
+
+      <div className="flex justify-end pt-1">
+        <button className="btn-primary px-5 py-2" disabled={saving}>
+          {saving ? 'Saving…' : 'Change Password'}
+        </button>
+      </div>
+    </form>
+  )
+
+  if (embedded) {
+    return formContent
+  }
+
+  return (
+    <div className="w-full space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#F2D3E2] pb-3">
+        <h1 className="text-xl font-semibold text-[#111827]">Change Password</h1>
+        <Link to="/settings" className="text-sm font-medium text-brand-magenta hover:underline">
+          ← Back to Settings
+        </Link>
+      </div>
+      <div className="rounded-2xl border border-[#F5DCE8] bg-white p-6">
+        {formContent}
+      </div>
     </div>
   )
 }

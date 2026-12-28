@@ -44,7 +44,7 @@ final class SyncController
     {
         $user = Auth::user();
         $pdo = \App\Database::connection();
-        $branchId = Auth::resolveBranchId($user, isset($_GET['branch_id']) ? (int) $_GET['branch_id'] : null);
+        $branchId = Auth::resolveViewBranchId($user, isset($_GET['branch_id']) ? (int) $_GET['branch_id'] : null);
 
         $customers = $pdo->query('SELECT id, aqg_no, name, mobile, email, address, occupation, dob FROM customers ORDER BY created_at DESC LIMIT 1000')->fetchAll();
 

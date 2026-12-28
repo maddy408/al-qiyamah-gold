@@ -46,7 +46,7 @@ export default function CustomerDetail() {
       </div>
 
       <div className="card overflow-x-auto">
-        <div className="border-b px-4 py-3 text-sm font-semibold text-gray-600">Purchase History</div>
+        <div className="border-b px-4 py-3 text-sm font-semibold text-brand-magenta">Purchase History</div>
         <table className="table-base">
           <thead><tr><th>Bill No</th><th>Date</th><th>Amount</th><th>Status</th><th></th></tr></thead>
           <tbody>
@@ -54,7 +54,7 @@ export default function CustomerDetail() {
               <tr><td colSpan={5} className="py-6 text-center text-gray-400">No bills yet</td></tr>
             ) : bills.map((b) => (
               <tr key={b.id}>
-                <td className="font-mono text-xs">{b.bill_no}</td>
+                <td className="font-mono text-xs font-semibold text-brand-magenta">{b.bill_no}</td>
                 <td>{formatDate(b.bill_date)}</td>
                 <td>{formatINR(b.final_amount)}</td>
                 <td>
