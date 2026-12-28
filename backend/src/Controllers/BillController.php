@@ -55,7 +55,19 @@ final class BillController
                 throw new InvalidArgumentException('Row ' . ($i + 1) . ': rate per gram is required');
             }
             $net = round($gross - $stone, 3);
-            $amount = round($net * $rate, 2);
+            $autoAmount = round($net * $rate, 2);
+            if (array_key_exists('amount', $item) && $item['amount'] !== null && $item['amount'] !== '') {
+                if (!is_numeric($item['amount'])) {
+                    throw new InvalidArgumentException('Row ' . ($i + 1) . ': amount must be a valid number');
+                }
+                $rawAmount = (float) $item['amount'];
+                if (!is_finite($rawAmount) || $rawAmount < 0) {
+                    throw new InvalidArgumentException('Row ' . ($i + 1) . ': amount cannot be negative');
+                }
+                $amount = round($rawAmount, 2);
+            } else {
+                $amount = $autoAmount;
+            }
 
             $processed[] = [
                 'description' => Security::sanitizeString($item['description'] ?? '') ?: 'Gold item',
@@ -159,9 +171,18 @@ final class BillController
             }
         }
 
-        $finalAmount = isset($input['final_amount']) && $input['final_amount'] !== ''
-            ? round((float) $input['final_amount'], 2)
-            : $totals['calc_total'];
+        if (isset($input['final_amount']) && $input['final_amount'] !== '') {
+            if (!is_numeric($input['final_amount'])) {
+                throw new InvalidArgumentException('final_amount must be a valid number');
+            }
+            $rawFinal = (float) $input['final_amount'];
+            if (!is_finite($rawFinal) || $rawFinal < 0) {
+                throw new InvalidArgumentException('final_amount cannot be negative');
+            }
+            $finalAmount = round($rawFinal, 2);
+        } else {
+            $finalAmount = $totals['calc_total'];
+        }
         $amountEdited = abs($finalAmount - $totals['calc_total']) > 0.004 ? 1 : 0;
 
         $billNo = $input['bill_no'] ?? null;
@@ -231,7 +252,7 @@ final class BillController
     {
         $user = Auth::user();
         $pdo = Database::connection();
-        $branchId = Auth::resolveBranchId($user, isset($_GET['branch_id']) ? (int) $_GET['branch_id'] : null);
+        $branchId = Auth::resolveViewBranchId($user, isset($_GET['branch_id']) ? (int) $_GET['branch_id'] : null);
 
         $where = [];
         $params = [];
@@ -298,9 +319,6 @@ final class BillController
         $bill = $stmt->fetch();
         if (!$bill) {
             Response::error('Bill not found', 404);
-        }
-        if ($user['role'] !== 'admin' && (int) $bill['branch_id'] !== (int) $user['branch_id']) {
-            Response::error('Forbidden', 403);
         }
         if ($user['role'] !== 'admin') {
             $bill['id_proof_number'] = Security::maskId($bill['id_proof_number']);

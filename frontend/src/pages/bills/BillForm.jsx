@@ -25,7 +25,16 @@ const EMPTY_CUSTOMER = {
 }
 
 function newItem() {
-  return { description: '', purity: '22K', hallmark: false, gross_weight: '', stone_weight: '', rate_per_gram: '' }
+  return {
+    description: '',
+    purity: '22K',
+    hallmark: false,
+    gross_weight: '',
+    stone_weight: '',
+    rate_per_gram: '',
+    amount: '',
+    amountOverridden: false,
+  }
 }
 
 function round(n, d) {
@@ -38,7 +47,7 @@ function SectionHeader({ title, subtitle }) {
     <div className="flex items-center justify-between border-b border-[#F7E5EE] bg-[#FFF8FB] px-6 py-3.5">
       <div className="flex items-center gap-2.5">
         <span className="h-5 w-1.5 rounded-full bg-gradient-to-b from-[#FF2A87] to-[#C8045D]" />
-        <h2 className="text-[14.5px] font-bold text-[#1E222D]">{title}</h2>
+        <h2 className="text-[14.5px] font-bold text-brand-magenta">{title}</h2>
       </div>
       {subtitle && <span className="text-xs text-[#6B7280]">{subtitle}</span>}
     </div>
@@ -194,6 +203,16 @@ export default function BillForm() {
   function updateItem(idx, field, value) {
     setItems((rows) => rows.map((r, i) => (i === idx ? { ...r, [field]: value } : r)))
   }
+  function updateItemAmount(idx, value) {
+    setItems((rows) =>
+      rows.map((r, i) => (i === idx ? { ...r, amount: value, amountOverridden: true } : r))
+    )
+  }
+  function resetItemAmount(idx) {
+    setItems((rows) =>
+      rows.map((r, i) => (i === idx ? { ...r, amount: '', amountOverridden: false } : r))
+    )
+  }
   function addItem() {
     setItems((rows) => [...rows, newItem()])
   }
@@ -208,8 +227,35 @@ export default function BillForm() {
         const stone = Number(r.stone_weight) || 0
         const rate = Number(r.rate_per_gram) || 0
         const net = Math.max(0, round(gross - stone, 3))
-        const amount = round(net * rate, 2)
-        return { ...r, gross, stone, net, rate, amount, stoneExceedsGross: stone > gross }
+        const autoAmount = round(net * rate, 2)
+        let amount = autoAmount
+        let amountInvalid = false
+        let displayAmount = r.gross_weight !== '' || r.rate_per_gram !== '' ? String(autoAmount) : ''
+
+        if (r.amountOverridden) {
+          displayAmount = r.amount
+          const trimmed = String(r.amount ?? '').trim()
+          const parsed = trimmed === '' ? NaN : Number(trimmed)
+          if (trimmed === '' || !Number.isFinite(parsed) || parsed < 0) {
+            amountInvalid = true
+            amount = 0
+          } else {
+            amount = round(parsed, 2)
+          }
+        }
+
+        return {
+          ...r,
+          gross,
+          stone,
+          net,
+          rate,
+          autoAmount,
+          amount,
+          displayAmount,
+          amountInvalid,
+          stoneExceedsGross: stone > gross,
+        }
       }),
     [items]
   )
@@ -229,7 +275,8 @@ export default function BillForm() {
   )
 
   const finalAmount = finalAmountOverride !== '' ? Number(finalAmountOverride) : totals.calculated
-  const amountDiffers = Math.abs(finalAmount - totals.calculated) > 0.004
+  const finalAmountInvalid = !Number.isFinite(finalAmount) || finalAmount < 0
+  const amountDiffers = !finalAmountInvalid && Math.abs(finalAmount - totals.calculated) > 0.004
 
   async function handleSubmit(e) {
     e.preventDefault()
@@ -239,6 +286,8 @@ export default function BillForm() {
     if (!/^[0-9]{10}$/.test(customer.mobile)) return setError('Customer mobile must be 10 digits')
     if (computedItems.some((r) => r.stoneExceedsGross)) return setError('Stone weight cannot exceed gross weight on an item row')
     if (computedItems.some((r) => r.gross <= 0 || r.rate <= 0)) return setError('Every item needs a gross weight and a rate per gram')
+    if (computedItems.some((r) => r.amountInvalid)) return setError('Every item must have a valid non-negative amount')
+    if (finalAmountInvalid) return setError('Final amount must be a valid non-negative number')
 
     setSaving(true)
     try {
@@ -255,10 +304,10 @@ export default function BillForm() {
         nominee_relation: nominee.relation,
         nominee_phone: nominee.phone,
         nominee_address: nominee.address,
-        items: computedItems.map(({ description, purity, hallmark, gross_weight, stone_weight, rate_per_gram }) => ({
-          description, purity, hallmark, gross_weight, stone_weight: stone_weight || 0, rate_per_gram,
+        items: computedItems.map(({ description, purity, hallmark, gross_weight, stone_weight, rate_per_gram, amount }) => ({
+          description, purity, hallmark, gross_weight, stone_weight: stone_weight || 0, rate_per_gram, amount,
         })),
-        final_amount: finalAmount,
+        final_amount: round(finalAmount, 2),
       }
       const result = await createBill(payload, photo)
       setSavedResult(result)
@@ -308,7 +357,7 @@ export default function BillForm() {
               </svg>
             </div>
             <div>
-              <h1 className="text-[22px] font-bold leading-tight text-[#1E222D]">New Purchase Bill</h1>
+              <h1 className="text-[22px] font-bold leading-tight text-brand-magenta">New Purchase Bill</h1>
               <p className="text-[13px] text-[#6B7280]">Old gold purchase billing & customer entry</p>
             </div>
           </div>
@@ -378,7 +427,7 @@ export default function BillForm() {
                 </div>
                 <div>
                   <div className="text-xs font-medium text-[#6B7280]">AQG No</div>
-                  <div className="mt-0.5 font-semibold text-[#C80860]">{customer.aqg_no || '—'}</div>
+                  <div className="mt-0.5 font-semibold text-brand-magenta">{customer.aqg_no || '—'}</div>
                 </div>
                 <div>
                   <div className="text-xs font-medium text-[#6B7280]">Address</div>
@@ -582,7 +631,45 @@ export default function BillForm() {
                           onChange={(e) => updateItem(idx, 'rate_per_gram', e.target.value)}
                         />
                       </td>
-                      <td className="font-semibold text-[#B80452]">{formatINR(row.amount)}</td>
+                      <td>
+                        <div className="flex flex-col gap-1">
+                          <div className="flex items-center gap-1.5">
+                            <input
+                              type="number"
+                              step="0.01"
+                              min="0"
+                              placeholder="0.00"
+                              className={`input !py-1.5 w-32 font-semibold text-brand-magenta ${
+                                row.amountInvalid
+                                  ? 'border-red-400 focus:border-red-500'
+                                  : row.amountOverridden
+                                  ? 'border-amber-400 bg-amber-50/40'
+                                  : ''
+                              }`}
+                              value={row.displayAmount}
+                              onChange={(e) => updateItemAmount(idx, e.target.value)}
+                            />
+                            {row.amountOverridden && (
+                              <button
+                                type="button"
+                                onClick={() => resetItemAmount(idx)}
+                                title={`Reset to automatic (${formatINR(row.autoAmount)})`}
+                                className="shrink-0 rounded border border-[#E6096F]/30 bg-[#FFF8FB] px-2 py-1 text-[11px] font-semibold text-brand-magenta hover:bg-[#FDEBF3] cursor-pointer"
+                              >
+                                ↺ Auto
+                              </button>
+                            )}
+                          </div>
+                          {row.amountInvalid && (
+                            <span className="text-[11px] text-red-600">Enter a valid amount ≥ 0</span>
+                          )}
+                          {row.amountOverridden && !row.amountInvalid && (
+                            <span className="text-[11px] text-amber-700">
+                              Manual (Auto: {formatINR(row.autoAmount)})
+                            </span>
+                          )}
+                        </div>
+                      </td>
                       <td>
                         {items.length > 1 && (
                           <button type="button" onClick={() => removeItem(idx)} className="text-red-500 hover:text-red-700 cursor-pointer">✕</button>
@@ -611,7 +698,7 @@ export default function BillForm() {
               </div>
               <div>
                 <div className="text-xs font-medium text-[#6B7280]">Calculated Total</div>
-                <div className="mt-0.5 text-base font-bold text-[#C80860]">{formatINR(totals.calculated)}</div>
+                <div className="mt-0.5 text-base font-bold text-brand-magenta">{formatINR(totals.calculated)}</div>
               </div>
             </div>
 
@@ -620,10 +707,14 @@ export default function BillForm() {
               <input
                 type="number"
                 step="0.01"
-                className="input text-lg font-bold text-[#1E222D]"
+                min="0"
+                className={`input text-lg font-bold text-[#1E222D] ${finalAmountInvalid ? 'border-red-400' : ''}`}
                 value={finalAmountOverride !== '' ? finalAmountOverride : totals.calculated}
                 onChange={(e) => setFinalAmountOverride(e.target.value)}
               />
+              {finalAmountInvalid && (
+                <div className="mt-1 text-xs text-red-600">Enter a valid non-negative amount.</div>
+              )}
               {amountDiffers && (
                 <div className="mt-1 text-xs text-amber-600">
                   Differs from calculated total ({formatINR(totals.calculated)}) — this will be recorded and visible to Admin.
