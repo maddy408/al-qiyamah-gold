@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { api } from '../../api/client'
+import { lookupCustomerByMobile } from '../../api/customers'
 import { useSettings, csvList } from '../../hooks/useSettings'
 
 const empty = {
@@ -20,7 +21,14 @@ export default function CustomerForm() {
 
   useEffect(() => {
     if (isEdit) {
-      api.get(`/customers/${id}`).then((res) => setForm({ ...empty, ...res.customer, dob: res.customer.dob || '' }))
+      api.get(`/customers/${id}`).then((res) => {
+        const c = res.customer || {}
+        const next = { ...empty }
+        for (const k of Object.keys(empty)) {
+          next[k] = c[k] ?? ''
+        }
+        setForm(next)
+      })
     }
   }, [id, isEdit])
 
@@ -31,8 +39,25 @@ export default function CustomerForm() {
   async function handleSubmit(e) {
     e.preventDefault()
     setError('')
+
+    if (!form.name.trim()) {
+      setError('Customer name is required')
+      return
+    }
+    if (!/^[0-9]{10}$/.test(form.mobile)) {
+      setError('Mobile number must be 10 digits')
+      return
+    }
+
     setSaving(true)
     try {
+      const existing = await lookupCustomerByMobile(form.mobile)
+      if (existing && Number(existing.id) !== Number(id)) {
+        setError(`A customer with mobile ${form.mobile} already exists (${existing.aqg_no} — ${existing.name})`)
+        setSaving(false)
+        return
+      }
+
       if (isEdit) {
         // PHP doesn't populate $_POST/$_FILES for multipart PUT bodies, so edits
         // (no photo re-upload yet) go as plain JSON over PUT.

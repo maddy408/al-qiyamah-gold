@@ -92,16 +92,16 @@ final class CustomerController
 
     public static function history(int $id): void
     {
-        $user = Auth::user();
+        Auth::user();
         $pdo = Database::connection();
-        $where = 'WHERE customer_id = ?';
-        $params = [$id];
-        if ($user['role'] !== 'admin') {
-            $where .= ' AND branch_id = ?';
-            $params[] = $user['branch_id'];
-        }
-        $stmt = $pdo->prepare("SELECT id, uuid, bill_no, branch_id, bill_date, final_amount, status FROM bills $where ORDER BY bill_date DESC");
-        $stmt->execute($params);
+        $stmt = $pdo->prepare(
+            'SELECT bi.id, bi.uuid, bi.bill_no, bi.branch_id, b.name AS branch_name, bi.bill_date, bi.final_amount, bi.status
+             FROM bills bi
+             LEFT JOIN branches b ON b.id = bi.branch_id
+             WHERE bi.customer_id = ?
+             ORDER BY bi.bill_date DESC'
+        );
+        $stmt->execute([$id]);
         Response::ok(['bills' => $stmt->fetchAll()]);
     }
 
@@ -110,6 +110,13 @@ final class CustomerController
         $user = Auth::user();
         $pdo = Database::connection();
         $data = self::validate($input);
+
+        $dupStmt = $pdo->prepare('SELECT id, aqg_no FROM customers WHERE mobile = ? LIMIT 1');
+        $dupStmt->execute([$data['mobile']]);
+        if ($existing = $dupStmt->fetch()) {
+            Response::error('A customer with this mobile number already exists (' . $existing['aqg_no'] . ')', 409);
+        }
+
         $aqgNo = $data['aqg_no'] ?: self::nextAqgNo($pdo);
 
         $photoPath = null;
@@ -137,7 +144,34 @@ final class CustomerController
     {
         $user = Auth::user();
         $pdo = Database::connection();
-        $data = self::validate($input, true);
+
+        $curStmt = $pdo->prepare('SELECT * FROM customers WHERE id = ? LIMIT 1');
+        $curStmt->execute([$id]);
+        $existing = $curStmt->fetch();
+        if (!$existing) {
+            Response::error('Customer not found', 404);
+        }
+
+        // Merge omitted optional fields with existing DB values so partial PUTs preserve them.
+        $merged = [
+            'name' => array_key_exists('name', $input) ? $input['name'] : $existing['name'],
+            'mobile' => array_key_exists('mobile', $input) ? $input['mobile'] : $existing['mobile'],
+            'occupation' => array_key_exists('occupation', $input) ? $input['occupation'] : $existing['occupation'],
+            'dob' => array_key_exists('dob', $input) ? $input['dob'] : $existing['dob'],
+            'address' => array_key_exists('address', $input) ? $input['address'] : $existing['address'],
+            'email' => array_key_exists('email', $input) ? $input['email'] : $existing['email'],
+            'id_proof_type' => array_key_exists('id_proof_type', $input) ? $input['id_proof_type'] : $existing['id_proof_type'],
+            'id_proof_number' => array_key_exists('id_proof_number', $input) ? $input['id_proof_number'] : $existing['id_proof_number'],
+            'address_proof_type' => array_key_exists('address_proof_type', $input) ? $input['address_proof_type'] : $existing['address_proof_type'],
+            'address_proof_number' => array_key_exists('address_proof_number', $input) ? $input['address_proof_number'] : $existing['address_proof_number'],
+        ];
+        $data = self::validate($merged, false);
+
+        $dupStmt = $pdo->prepare('SELECT id, aqg_no FROM customers WHERE mobile = ? AND id != ? LIMIT 1');
+        $dupStmt->execute([$data['mobile'], $id]);
+        if ($dup = $dupStmt->fetch()) {
+            Response::error('A customer with this mobile number already exists (' . $dup['aqg_no'] . ')', 409);
+        }
 
         $photoPath = null;
         if (!empty($_FILES['photo'])) {
