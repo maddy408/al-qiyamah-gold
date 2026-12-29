@@ -64,6 +64,7 @@ final class SyncController
                     bi.customer_id, c.name AS customer_name, c.mobile AS customer_mobile, c.aqg_no,
                     c.occupation, c.dob, c.address AS customer_address, c.email AS customer_email,
                     bi.bill_date, bi.id_proof_type, bi.id_proof_number, bi.address_proof_type, bi.address_proof_number,
+                    bi.photo_path, bi.customer_photo_path, bi.jewellery_photo_path,
                     bi.nominee_name, bi.nominee_relation, bi.nominee_phone, bi.nominee_address,
                     bi.total_gross_weight, bi.total_stone_weight, bi.total_net_weight,
                     bi.calculated_total, bi.final_amount, bi.amount_edited, bi.amount_words,

@@ -45,4 +45,37 @@ final class Upload
         }
         return $relPath;
     }
+
+    /**
+     * Save a base64 data URL (used by offline-synced bills) after validating MIME and size.
+     * @return string relative path stored in DB
+     */
+    public static function storeDataUrl(string $dataUrl, string $subdir): string
+    {
+        if (!preg_match('#^data:(image/(?:jpeg|png|webp));base64,(.+)$#s', $dataUrl, $m)) {
+            Response::error('Unsupported image data format', 422);
+        }
+        $mime = $m[1];
+        $raw = base64_decode($m[2], true);
+        if ($raw === false || strlen($raw) === 0) {
+            Response::error('Invalid image data', 422);
+        }
+        if (strlen($raw) > self::MAX_BYTES) {
+            Response::error('File too large (max 5MB)', 422);
+        }
+        $ext = self::ALLOWED[$mime];
+        $config = Config::get();
+        $baseDir = rtrim($config['upload_dir'], '/');
+        $relDir = $subdir . '/' . date('Y/m');
+        $fullDir = $baseDir . '/' . $relDir;
+        if (!is_dir($fullDir)) {
+            mkdir($fullDir, 0755, true);
+        }
+        $filename = bin2hex(random_bytes(16)) . '.' . $ext;
+        $relPath = $relDir . '/' . $filename;
+        if (file_put_contents($fullDir . '/' . $filename, $raw) === false) {
+            Response::error('Could not save file', 500);
+        }
+        return $relPath;
+    }
 }

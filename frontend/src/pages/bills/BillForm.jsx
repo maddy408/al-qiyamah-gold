@@ -10,6 +10,7 @@ import { getDb } from '../../offline/db'
 import { queueOfflineCustomerCreate } from '../../offline/sync'
 import { formatINR, formatWeight } from '../../utils/format'
 import CustomerSelect from '../../components/CustomerSelect'
+import PhotoUploadCard from '../../components/PhotoUploadCard'
 
 const PURITIES = ['24K', '22K', '20K', '18K']
 
@@ -79,6 +80,8 @@ export default function BillForm() {
   const [nominee, setNominee] = useState({ name: '', relation: '', phone: '', address: '' })
   const [items, setItems] = useState([newItem()])
   const [photo, setPhoto] = useState(null)
+  const [customerPhoto, setCustomerPhoto] = useState(null)
+  const [jewelleryPhoto, setJewelleryPhoto] = useState(null)
   const [finalAmountOverride, setFinalAmountOverride] = useState('')
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
@@ -333,7 +336,7 @@ export default function BillForm() {
         })),
         final_amount: round(finalAmount, 2),
       }
-      const result = await createBill(payload, photo)
+      const result = await createBill(payload, { photoFile: photo, customerPhoto, jewelleryPhoto })
       setSavedResult(result)
       if (result.ok) {
         navigate(`/bills/${result.id}`)
@@ -580,42 +583,66 @@ export default function BillForm() {
           </section>
         )}
 
+        {/* Bill Photos: Compact 2-column section above Jewellery Items */}
+        <section className="card overflow-hidden">
+          <SectionHeader title="Bill Photos" subtitle="Optional — Customer & Jewellery photos" />
+          <div className="grid grid-cols-1 gap-4 p-5 md:grid-cols-2">
+            <PhotoUploadCard
+              title="Customer Photo"
+              subtitle="Capture or upload customer photo"
+              value={customerPhoto}
+              capture="user"
+              testIdPrefix="customer-photo"
+              onChange={setCustomerPhoto}
+            />
+            <PhotoUploadCard
+              title="Jewellery Photo"
+              subtitle="Capture or upload jewellery photo"
+              value={jewelleryPhoto}
+              capture="environment"
+              testIdPrefix="jewellery-photo"
+              onChange={setJewelleryPhoto}
+            />
+          </div>
+        </section>
+
         {/* Items */}
         <section className="card overflow-hidden">
           <SectionHeader title="Items (நகைகளின் விபரம்)" />
-          <div className="p-6">
-            <div className="overflow-x-auto">
-              <table className="table-base">
+          <div className="p-4 sm:p-5">
+            {/* Desktop table — fits full width without horizontal scrolling */}
+            <div className="hidden md:block" data-testid="items-desktop-table">
+              <table className="w-full table-fixed border-collapse text-[13px]">
                 <thead>
-                  <tr>
-                    <th>Description</th>
-                    <th>Purity</th>
-                    <th>Hallmark</th>
-                    <th>Gross (g)</th>
-                    <th>Stone (g)</th>
-                    <th>Net (g)</th>
-                    <th>Rate/g</th>
-                    <th>Amount</th>
-                    <th></th>
+                  <tr className="bg-[#FDF0F6] text-left text-[12px] font-semibold text-[#374151]">
+                    <th className="w-[22%] rounded-l-lg px-2 py-2">Description</th>
+                    <th className="w-[82px] px-1.5 py-2">Purity</th>
+                    <th className="w-[62px] px-1 py-2 text-center">Hallmark</th>
+                    <th className="w-[90px] px-1.5 py-2">Gross (g)</th>
+                    <th className="w-[90px] px-1.5 py-2">Stone (g)</th>
+                    <th className="w-[74px] px-1.5 py-2">Net (g)</th>
+                    <th className="w-[100px] px-1.5 py-2">Rate/g</th>
+                    <th className="w-[138px] px-1.5 py-2">Amount</th>
+                    <th className="w-[30px] rounded-r-lg px-1 py-2"></th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody className="divide-y divide-[#F9EDF2]">
                   {computedItems.map((row, idx) => (
-                    <tr key={idx}>
-                      <td>
+                    <tr key={idx} className="align-top">
+                      <td className="px-2 py-2">
                         <input
-                          className="input !py-1.5 min-w-[160px]"
+                          className="input !px-2.5 !py-1.5 !text-[13px]"
                           value={row.description}
                           onChange={(e) => updateItem(idx, 'description', e.target.value)}
                           placeholder="e.g. Chain"
                         />
                       </td>
-                      <td>
-                        <select className="input !py-1.5 w-24" value={row.purity} onChange={(e) => updateItem(idx, 'purity', e.target.value)}>
+                      <td className="px-1.5 py-2">
+                        <select className="input !px-2 !py-1.5 !text-[13px]" value={row.purity} onChange={(e) => updateItem(idx, 'purity', e.target.value)}>
                           {PURITIES.map((p) => <option key={p} value={p}>{p}</option>)}
                         </select>
                       </td>
-                      <td className="text-center">
+                      <td className="px-1 py-3.5 text-center">
                         <input
                           type="checkbox"
                           className="h-4 w-4 accent-[#E6096F]"
@@ -623,47 +650,47 @@ export default function BillForm() {
                           onChange={(e) => updateItem(idx, 'hallmark', e.target.checked)}
                         />
                       </td>
-                      <td>
+                      <td className="px-1.5 py-2">
                         <input
                           type="number"
                           step="0.001"
                           min="0"
-                          className="input !py-1.5 w-28"
+                          className="input !px-2 !py-1.5 !text-[13px]"
                           value={row.gross_weight}
                           onChange={(e) => updateItem(idx, 'gross_weight', e.target.value)}
                         />
                       </td>
-                      <td>
+                      <td className="px-1.5 py-2">
                         <input
                           type="number"
                           step="0.001"
                           min="0"
-                          className={`input !py-1.5 w-28 ${row.stoneExceedsGross ? 'border-red-400' : ''}`}
+                          className={`input !px-2 !py-1.5 !text-[13px] ${row.stoneExceedsGross ? 'border-red-400' : ''}`}
                           value={row.stone_weight}
                           onChange={(e) => updateItem(idx, 'stone_weight', e.target.value)}
                         />
                       </td>
-                      <td className="font-semibold text-[#1E222D]">{formatWeight(row.net)}</td>
-                      <td>
+                      <td className="px-1.5 py-3.5 font-semibold text-[#1E222D] whitespace-nowrap">{formatWeight(row.net)}</td>
+                      <td className="px-1.5 py-2">
                         <input
                           type="number"
                           step="0.01"
                           min="0"
-                          className="input !py-1.5 w-32"
-                          placeholder="type rate"
+                          className="input !px-2 !py-1.5 !text-[13px]"
+                          placeholder="Rate"
                           value={row.rate_per_gram}
                           onChange={(e) => updateItem(idx, 'rate_per_gram', e.target.value)}
                         />
                       </td>
-                      <td>
+                      <td className="px-1.5 py-2">
                         <div className="flex flex-col gap-1">
-                          <div className="flex items-center gap-1.5">
+                          <div className="flex items-center gap-1">
                             <input
                               type="number"
                               step="0.01"
                               min="0"
                               placeholder="0.00"
-                              className={`input !py-1.5 w-32 font-semibold text-brand-magenta ${
+                              className={`input !px-2 !py-1.5 !text-[13px] font-semibold text-brand-magenta ${
                                 row.amountInvalid
                                   ? 'border-red-400 focus:border-red-500'
                                   : row.amountOverridden
@@ -678,23 +705,23 @@ export default function BillForm() {
                                 type="button"
                                 onClick={() => resetItemAmount(idx)}
                                 title={`Reset to automatic (${formatINR(row.autoAmount)})`}
-                                className="shrink-0 rounded border border-[#E6096F]/30 bg-[#FFF8FB] px-2 py-1 text-[11px] font-semibold text-brand-magenta hover:bg-[#FDEBF3] cursor-pointer"
+                                className="shrink-0 rounded border border-[#E6096F]/30 bg-[#FFF8FB] px-1.5 py-1 text-[10px] font-semibold text-brand-magenta hover:bg-[#FDEBF3] cursor-pointer"
                               >
-                                ↺ Auto
+                                ↺
                               </button>
                             )}
                           </div>
                           {row.amountInvalid && (
-                            <span className="text-[11px] text-red-600">Enter a valid amount ≥ 0</span>
+                            <span className="text-[11px] text-red-600">Enter ≥ 0</span>
                           )}
                           {row.amountOverridden && !row.amountInvalid && (
-                            <span className="text-[11px] text-amber-700">
-                              Manual (Auto: {formatINR(row.autoAmount)})
+                            <span className="text-[10px] text-amber-700 leading-tight">
+                              Manual ({formatINR(row.autoAmount)})
                             </span>
                           )}
                         </div>
                       </td>
-                      <td>
+                      <td className="px-1 py-3 text-center">
                         {items.length > 1 && (
                           <button type="button" onClick={() => removeItem(idx)} className="text-red-500 hover:text-red-700 cursor-pointer">✕</button>
                         )}
@@ -703,6 +730,127 @@ export default function BillForm() {
                   ))}
                 </tbody>
               </table>
+            </div>
+
+            {/* Mobile responsive cards — no horizontal scrolling */}
+            <div className="space-y-3 md:hidden" data-testid="items-mobile-cards">
+              {computedItems.map((row, idx) => (
+                <div key={idx} className="rounded-xl border border-[#F2D3E2] bg-[#FFF8FB] p-3.5 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-brand-magenta">Item #{idx + 1}</span>
+                    {items.length > 1 && (
+                      <button type="button" onClick={() => removeItem(idx)} className="text-xs font-medium text-red-600 hover:underline cursor-pointer">
+                        Remove
+                      </button>
+                    )}
+                  </div>
+                  <div>
+                    <label className="label !text-xs">Description</label>
+                    <input
+                      className="input !py-1.5 text-sm"
+                      value={row.description}
+                      onChange={(e) => updateItem(idx, 'description', e.target.value)}
+                      placeholder="e.g. Chain"
+                    />
+                  </div>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className="label !text-xs">Purity</label>
+                      <select className="input !py-1.5 text-sm" value={row.purity} onChange={(e) => updateItem(idx, 'purity', e.target.value)}>
+                        {PURITIES.map((p) => <option key={p} value={p}>{p}</option>)}
+                      </select>
+                    </div>
+                    <div className="flex items-end pb-1.5">
+                      <label className="inline-flex items-center gap-2 text-xs font-medium text-[#374151] cursor-pointer">
+                        <input
+                          type="checkbox"
+                          className="h-4 w-4 accent-[#E6096F]"
+                          checked={row.hallmark}
+                          onChange={(e) => updateItem(idx, 'hallmark', e.target.checked)}
+                        />
+                        <span>Hallmark</span>
+                      </label>
+                    </div>
+                    <div>
+                      <label className="label !text-xs">Gross (g)</label>
+                      <input
+                        type="number"
+                        step="0.001"
+                        min="0"
+                        className="input !py-1.5 text-sm"
+                        value={row.gross_weight}
+                        onChange={(e) => updateItem(idx, 'gross_weight', e.target.value)}
+                      />
+                    </div>
+                    <div>
+                      <label className="label !text-xs">Stone (g)</label>
+                      <input
+                        type="number"
+                        step="0.001"
+                        min="0"
+                        className={`input !py-1.5 text-sm ${row.stoneExceedsGross ? 'border-red-400' : ''}`}
+                        value={row.stone_weight}
+                        onChange={(e) => updateItem(idx, 'stone_weight', e.target.value)}
+                      />
+                    </div>
+                    <div>
+                      <label className="label !text-xs">Net (g)</label>
+                      <div className="rounded-xl border border-[#F2D3E2] bg-white px-3 py-1.5 text-sm font-semibold text-[#1E222D]">
+                        {formatWeight(row.net)}
+                      </div>
+                    </div>
+                    <div>
+                      <label className="label !text-xs">Rate/g</label>
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        className="input !py-1.5 text-sm"
+                        placeholder="Rate"
+                        value={row.rate_per_gram}
+                        onChange={(e) => updateItem(idx, 'rate_per_gram', e.target.value)}
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="label !text-xs">Amount</label>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        placeholder="0.00"
+                        className={`input !py-1.5 text-sm font-semibold text-brand-magenta ${
+                          row.amountInvalid
+                            ? 'border-red-400 focus:border-red-500'
+                            : row.amountOverridden
+                            ? 'border-amber-400 bg-amber-50/40'
+                            : ''
+                        }`}
+                        value={row.displayAmount}
+                        onChange={(e) => updateItemAmount(idx, e.target.value)}
+                      />
+                      {row.amountOverridden && (
+                        <button
+                          type="button"
+                          onClick={() => resetItemAmount(idx)}
+                          className="shrink-0 rounded-lg border border-[#E6096F]/30 bg-white px-2.5 py-1.5 text-xs font-semibold text-brand-magenta hover:bg-[#FDEBF3] cursor-pointer"
+                        >
+                          ↺ Auto
+                        </button>
+                      )}
+                    </div>
+                    {row.amountInvalid && (
+                      <span className="mt-1 block text-xs text-red-600">Enter a valid amount ≥ 0</span>
+                    )}
+                    {row.amountOverridden && !row.amountInvalid && (
+                      <span className="mt-1 block text-xs text-amber-700">
+                        Manual (Auto: {formatINR(row.autoAmount)})
+                      </span>
+                    )}
+                  </div>
+                </div>
+              ))}
             </div>
 
             <button type="button" onClick={addItem} className="btn-outline mt-4 !py-1.5 text-sm">+ Add Item</button>
@@ -747,7 +895,6 @@ export default function BillForm() {
             </div>
           </div>
         </section>
-
         {error && <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
 
         <div className="flex justify-end gap-3">

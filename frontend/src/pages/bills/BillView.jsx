@@ -1,12 +1,15 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { api, ApiError } from '../../api/client'
+import { updateBillPhotos } from '../../api/bills'
 import { getDb } from '../../offline/db'
 import { useAuth } from '../../context/AuthContext'
 import { useSettings } from '../../hooks/useSettings'
 import { formatINR, formatWeight, formatDate } from '../../utils/format'
 import OfficialPurchaseForm from '../../components/OfficialPurchaseForm'
 import BrandLogo from '../../components/BrandLogo'
+import BillPhotoImg from '../../components/BillPhotoImg'
+import PhotoUploadCard from '../../components/PhotoUploadCard'
 
 const TEMPLATES = {
   A4: { label: 'A4 (2-Page Form)', pageSize: 'A4 landscape', widthClass: 'max-w-[297mm]', fontClass: 'text-sm' },
@@ -77,6 +80,70 @@ function CancelModal({ bill, onClose, onSaved }) {
   )
 }
 
+function PhotoEditModal({ bill, onClose, onSaved }) {
+  const [customerPhoto, setCustomerPhoto] = useState(null)
+  const [jewelleryPhoto, setJewelleryPhoto] = useState(null)
+  const [removeCustomer, setRemoveCustomer] = useState(false)
+  const [removeJewellery, setRemoveJewellery] = useState(false)
+  const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
+
+  async function save() {
+    setSaving(true)
+    setError('')
+    try {
+      await updateBillPhotos(bill.id, {
+        customerPhoto,
+        jewelleryPhoto,
+        removeCustomerPhoto: removeCustomer && !customerPhoto,
+        removeJewelleryPhoto: removeJewellery && !jewelleryPhoto,
+      })
+      onSaved()
+    } catch (e) {
+      setError(e.message || 'Failed to update photos')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 no-print">
+      <div className="w-full max-w-lg rounded-2xl border border-[#F5DCE8] bg-white p-6 shadow-xl space-y-4 max-h-[90vh] overflow-y-auto">
+        <h3 className="text-base font-bold text-brand-magenta">Edit Bill Photos</h3>
+        <PhotoUploadCard
+          title="Customer Photo"
+          value={customerPhoto}
+          savedPath={removeCustomer ? null : bill.customer_photo_path}
+          capture="user"
+          testIdPrefix="edit-customer-photo"
+          onChange={(val) => {
+            setCustomerPhoto(val)
+            setRemoveCustomer(!val)
+          }}
+        />
+        <PhotoUploadCard
+          title="Jewellery Photo"
+          value={jewelleryPhoto}
+          savedPath={removeJewellery ? null : bill.jewellery_photo_path}
+          capture="environment"
+          testIdPrefix="edit-jewellery-photo"
+          onChange={(val) => {
+            setJewelleryPhoto(val)
+            setRemoveJewellery(!val)
+          }}
+        />
+        {error && <div className="text-sm text-red-600">{error}</div>}
+        <div className="flex justify-end gap-2 pt-2">
+          <button type="button" className="btn-outline" onClick={onClose}>Cancel</button>
+          <button type="button" className="btn-primary" disabled={saving} onClick={save}>
+            {saving ? 'Saving…' : 'Save Photos'}
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export default function BillView() {
   const { id } = useParams()
   const navigate = useNavigate()
@@ -87,6 +154,7 @@ export default function BillView() {
   const [notFound, setNotFound] = useState(false)
   const [template, setTemplate] = useState('A4')
   const [showEdit, setShowEdit] = useState(false)
+  const [showPhotoEdit, setShowPhotoEdit] = useState(false)
   const [showCancel, setShowCancel] = useState(false)
 
   async function loadOffline() {
@@ -230,6 +298,9 @@ export default function BillView() {
             {Object.entries(TEMPLATES).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
           </select>
           <button className="btn-outline" onClick={() => window.print()}>🖨 Print</button>
+          {bill.status === 'active' && !offline && (
+            <button className="btn-outline" onClick={() => setShowPhotoEdit(true)}>Edit Photos</button>
+          )}
           {isAdmin && bill.status === 'active' && !offline && (
             <>
               <button className="btn-outline" onClick={() => setShowEdit(true)}>Edit Amount</button>
@@ -360,6 +431,7 @@ export default function BillView() {
       )}
 
       {showEdit && <AmountEditModal bill={bill} onClose={() => setShowEdit(false)} onSaved={() => { setShowEdit(false); load() }} />}
+      {showPhotoEdit && <PhotoEditModal bill={bill} onClose={() => setShowPhotoEdit(false)} onSaved={() => { setShowPhotoEdit(false); load() }} />}
       {showCancel && <CancelModal bill={bill} onClose={() => setShowCancel(false)} onSaved={() => { setShowCancel(false); load() }} />}
     </div>
   )

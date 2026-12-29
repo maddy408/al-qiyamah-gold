@@ -1,5 +1,6 @@
 import { formatDate, formatINR, formatWeight } from '../utils/format'
 import BrandLogo from './BrandLogo'
+import BillPhotoImg from './BillPhotoImg'
 
 const TERMS_LIST = [
   '1. நகையை விற்க விரும்புபவர் அவருடைய சொந்த நகைகளை மட்டும் விற்க வேண்டும். விற்க விரும்பும் நகையின் மீது யாராவது சொந்தம் கொண்டாடினாலோ, அதன்உரிமை பற்றி ஏதாவது கேள்வி எழுந்தானோ, அதனால் ஏற்படும் அனைத்து நஷ்ட இழப்பீடுகளுக்கும் நகை விற்பவர் முழு பொறுப்பு',
@@ -86,8 +87,8 @@ export default function OfficialPurchaseForm({ bill, settings }) {
             </div>
           </header>
 
-          {/* Main 2-Column Body */}
-          <div className="mt-5 grid grid-cols-[1fr_1.08fr] gap-x-10 px-6 text-[13px]">
+          {/* Main Body: Left, Middle, and Right Photo Column */}
+          <div className="mt-5 grid grid-cols-[1fr_1.05fr_38mm] gap-x-7 px-6 text-[13px]">
             {/* Left Column */}
             <div className="flex flex-col justify-between">
               {/* Group 1: Customer Basic */}
@@ -136,6 +137,32 @@ export default function OfficialPurchaseForm({ bill, settings }) {
               <div className="mt-6 space-y-0.5">
                 <div className="leading-[1.45]">நகையின் மொத்த</div>
                 <FieldRow label="மார்கெட் மதிப்பு" value={marketValueStr} labelWidth="min-w-[225px]" />
+              </div>
+            </div>
+
+            {/* Right Column: Customer Photo above Jewellery Photo */}
+            <div className="flex flex-col items-center justify-start gap-4 pt-1">
+              <div className="w-full" data-testid="print-customer-photo">
+                <div className="mb-1 text-center text-[11px] font-bold text-brand-magenta">Customer Photo</div>
+                <div className="flex h-[38mm] w-full items-center justify-center overflow-hidden border border-brand-magenta bg-white p-0.5">
+                  <BillPhotoImg
+                    path={bill.customer_photo_path}
+                    dataUrl={bill.customer_photo_data}
+                    alt="Customer Photo"
+                    className="max-h-full max-w-full object-contain"
+                  />
+                </div>
+              </div>
+              <div className="w-full" data-testid="print-jewellery-photo">
+                <div className="mb-1 text-center text-[11px] font-bold text-brand-magenta">Jewellery Photo</div>
+                <div className="flex h-[38mm] w-full items-center justify-center overflow-hidden border border-brand-magenta bg-white p-0.5">
+                  <BillPhotoImg
+                    path={bill.jewellery_photo_path}
+                    dataUrl={bill.jewellery_photo_data}
+                    alt="Jewellery Photo"
+                    className="max-h-full max-w-full object-contain"
+                  />
+                </div>
               </div>
             </div>
           </div>

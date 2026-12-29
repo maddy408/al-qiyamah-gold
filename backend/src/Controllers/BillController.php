@@ -202,15 +202,22 @@ final class BillController
                 $billNo = self::nextBillNo($pdo, $branchId);
             }
             $photoPath = !empty($_FILES['bill_photo']) ? Upload::store($_FILES['bill_photo'], 'proofs') : null;
+            $customerPhotoPath = !empty($_FILES['customer_photo'])
+                ? Upload::store($_FILES['customer_photo'], 'bill_customers')
+                : (!empty($input['customer_photo_data']) ? Upload::storeDataUrl((string) $input['customer_photo_data'], 'bill_customers') : null);
+            $jewelleryPhotoPath = !empty($_FILES['jewellery_photo'])
+                ? Upload::store($_FILES['jewellery_photo'], 'bill_jewellery')
+                : (!empty($input['jewellery_photo_data']) ? Upload::storeDataUrl((string) $input['jewellery_photo_data'], 'bill_jewellery') : null);
 
             $stmt = $pdo->prepare(
                 'INSERT INTO bills (uuid, bill_no, branch_id, customer_id, bill_date,
-                    id_proof_type, id_proof_number, address_proof_type, address_proof_number, photo_path,
+                    id_proof_type, id_proof_number, address_proof_type, address_proof_number,
+                    photo_path, customer_photo_path, jewellery_photo_path,
                     nominee_name, nominee_relation, nominee_phone, nominee_address,
                     total_gross_weight, total_stone_weight, total_net_weight,
                     calculated_total, final_amount, amount_edited, amount_edited_by, amount_edited_at, amount_words,
                     created_by, device_id, created_offline, offline_created_at, synced_at)
-                 VALUES (?,?,?,?,?, ?,?,?,?,?, ?,?,?,?, ?,?,?, ?,?,?,?,?,?, ?,?,?,?,NOW())'
+                 VALUES (?,?,?,?,?, ?,?,?,?,?, ?,?, ?,?,?,?, ?,?,?, ?,?,?,?,?,?, ?,?,?,?,NOW())'
             );
             $stmt->execute([
                 $uuid, $billNo, $branchId, $customerId, $input['bill_date'] ?? date('Y-m-d'),
@@ -218,7 +225,7 @@ final class BillController
                 Security::sanitizeString($input['id_proof_number'] ?? '') ?: null,
                 Security::sanitizeString($input['address_proof_type'] ?? '') ?: null,
                 Security::sanitizeString($input['address_proof_number'] ?? '') ?: null,
-                $photoPath,
+                $photoPath, $customerPhotoPath, $jewelleryPhotoPath,
                 Security::sanitizeString($input['nominee_name'] ?? '') ?: null,
                 Security::sanitizeString($input['nominee_relation'] ?? '') ?: null,
                 Security::sanitizeString($input['nominee_phone'] ?? '') ?: null,
@@ -370,6 +377,51 @@ final class BillController
             ->execute([$id, $old, $newAmount, $user['id']]);
         Audit::log($user['id'], 'update_amount', 'bill', $id, ['old' => $old, 'new' => $newAmount]);
         Response::ok();
+    }
+
+    public static function updatePhotos(int $id, array $input): void
+    {
+        $user = Auth::user();
+        $pdo = Database::connection();
+        $stmt = $pdo->prepare('SELECT * FROM bills WHERE id = ?');
+        $stmt->execute([$id]);
+        $bill = $stmt->fetch();
+        if (!$bill) {
+            Response::error('Bill not found', 404);
+        }
+        if ($user['role'] !== 'admin' && (int) $bill['branch_id'] !== (int) $user['branch_id']) {
+            Response::error('Forbidden', 403);
+        }
+        if ($bill['status'] === 'cancelled') {
+            Response::error('Cannot edit a cancelled bill', 422);
+        }
+
+        $customerPhotoPath = $bill['customer_photo_path'] ?? null;
+        if (!empty($_FILES['customer_photo'])) {
+            $customerPhotoPath = Upload::store($_FILES['customer_photo'], 'bill_customers');
+        } elseif (!empty($input['customer_photo_data'])) {
+            $customerPhotoPath = Upload::storeDataUrl((string) $input['customer_photo_data'], 'bill_customers');
+        } elseif (!empty($input['remove_customer_photo'])) {
+            $customerPhotoPath = null;
+        }
+
+        $jewelleryPhotoPath = $bill['jewellery_photo_path'] ?? null;
+        if (!empty($_FILES['jewellery_photo'])) {
+            $jewelleryPhotoPath = Upload::store($_FILES['jewellery_photo'], 'bill_jewellery');
+        } elseif (!empty($input['jewellery_photo_data'])) {
+            $jewelleryPhotoPath = Upload::storeDataUrl((string) $input['jewellery_photo_data'], 'bill_jewellery');
+        } elseif (!empty($input['remove_jewellery_photo'])) {
+            $jewelleryPhotoPath = null;
+        }
+
+        $pdo->prepare('UPDATE bills SET customer_photo_path = ?, jewellery_photo_path = ? WHERE id = ?')
+            ->execute([$customerPhotoPath, $jewelleryPhotoPath, $id]);
+
+        Audit::log($user['id'], 'update_photos', 'bill', $id, []);
+        Response::ok([
+            'customer_photo_path' => $customerPhotoPath,
+            'jewellery_photo_path' => $jewelleryPhotoPath,
+        ]);
     }
 
     public static function cancel(int $id, array $input): void

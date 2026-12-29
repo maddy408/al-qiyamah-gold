@@ -84,6 +84,7 @@ $routes = [
     ['GET', '#^/api/bills$#', fn() => BillController::list()],
     ['GET', '#^/api/bills/([a-zA-Z0-9-]+)$#', fn($id) => BillController::get($id)],
     ['PUT', '#^/api/bills/(\d+)/amount$#', fn($id) => BillController::updateAmount((int) $id, $input)],
+    ['POST', '#^/api/bills/(\d+)/photos$#', fn($id) => BillController::updatePhotos((int) $id, $input)],
     ['POST', '#^/api/bills/(\d+)/cancel$#', fn($id) => BillController::cancel((int) $id, $input)],
 
     ['POST', '#^/api/sync/push$#', fn() => SyncController::push($input)],
