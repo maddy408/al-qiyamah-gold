@@ -589,17 +589,15 @@ export default function BillForm() {
           <div className="grid grid-cols-1 gap-4 p-5 md:grid-cols-2">
             <PhotoUploadCard
               title="Customer Photo"
-              subtitle="Capture or upload customer photo"
+              subtitle="Upload customer photo"
               value={customerPhoto}
-              capture="user"
               testIdPrefix="customer-photo"
               onChange={setCustomerPhoto}
             />
             <PhotoUploadCard
               title="Jewellery Photo"
-              subtitle="Capture or upload jewellery photo"
+              subtitle="Upload jewellery photo"
               value={jewelleryPhoto}
-              capture="environment"
               testIdPrefix="jewellery-photo"
               onChange={setJewelleryPhoto}
             />

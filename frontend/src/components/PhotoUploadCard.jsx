@@ -15,12 +15,10 @@ export default function PhotoUploadCard({
   subtitle,
   value,
   savedPath,
-  capture = 'environment',
   testIdPrefix = 'photo',
   onChange,
 }) {
   const uploadRef = useRef(null)
-  const cameraRef = useRef(null)
 
   const hasPreview = Boolean(value?.dataUrl || savedPath)
 
@@ -47,21 +45,11 @@ export default function PhotoUploadCard({
         </span>
       </div>
 
-      {/* Hidden file inputs: one for gallery/file upload, one for camera capture */}
       <input
         ref={uploadRef}
         type="file"
         accept="image/*"
         data-testid={`${testIdPrefix}-upload-input`}
-        className="hidden"
-        onChange={handleFileSelect}
-      />
-      <input
-        ref={cameraRef}
-        type="file"
-        accept="image/*"
-        capture={capture}
-        data-testid={`${testIdPrefix}-camera-input`}
         className="hidden"
         onChange={handleFileSelect}
       />
@@ -87,15 +75,6 @@ export default function PhotoUploadCard({
             </button>
             <button
               type="button"
-              data-testid={`${testIdPrefix}-camera-btn`}
-              onClick={() => cameraRef.current?.click()}
-              className="btn-outline !py-1.5 text-xs"
-              title="Retake with camera"
-            >
-              Camera
-            </button>
-            <button
-              type="button"
               data-testid={`${testIdPrefix}-remove-btn`}
               onClick={() => onChange(null)}
               className="rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50 cursor-pointer"
@@ -113,28 +92,19 @@ export default function PhotoUploadCard({
             stroke="currentColor"
             strokeWidth="1.6"
           >
-            <path strokeLinecap="round" strokeLinejoin="round" d="M3 7a2 2 0 012-2h2l1.5-2h7L17 5h2a2 2 0 012 2v11a2 2 0 01-2 2H5a2 2 0 01-2-2V7z" />
-            <circle cx="12" cy="12" r="3.5" />
+            <rect x="3" y="5" width="18" height="14" rx="2" />
+            <circle cx="8.5" cy="10" r="1.5" />
+            <path strokeLinecap="round" strokeLinejoin="round" d="m21 15-4.5-4.5L9 18" />
           </svg>
-          <div className="mb-2.5 text-xs text-[#6B7280]">Upload an image or capture via camera</div>
-          <div className="flex flex-wrap justify-center gap-2">
-            <button
-              type="button"
-              data-testid={`${testIdPrefix}-upload-btn`}
-              onClick={() => uploadRef.current?.click()}
-              className="btn-primary !py-1.5 !px-3.5 text-xs"
-            >
-              Upload Photo
-            </button>
-            <button
-              type="button"
-              data-testid={`${testIdPrefix}-camera-btn`}
-              onClick={() => cameraRef.current?.click()}
-              className="btn-outline !py-1.5 !px-3.5 text-xs"
-            >
-              Camera
-            </button>
-          </div>
+          <div className="mb-2.5 text-xs text-[#6B7280]">Select an image from your device</div>
+          <button
+            type="button"
+            data-testid={`${testIdPrefix}-upload-btn`}
+            onClick={() => uploadRef.current?.click()}
+            className="btn-primary !py-1.5 !px-3.5 text-xs"
+          >
+            Upload Photo
+          </button>
         </div>
       )}
     </div>

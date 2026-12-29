@@ -114,7 +114,6 @@ function PhotoEditModal({ bill, onClose, onSaved }) {
           title="Customer Photo"
           value={customerPhoto}
           savedPath={removeCustomer ? null : bill.customer_photo_path}
-          capture="user"
           testIdPrefix="edit-customer-photo"
           onChange={(val) => {
             setCustomerPhoto(val)
@@ -125,7 +124,6 @@ function PhotoEditModal({ bill, onClose, onSaved }) {
           title="Jewellery Photo"
           value={jewelleryPhoto}
           savedPath={removeJewellery ? null : bill.jewellery_photo_path}
-          capture="environment"
           testIdPrefix="edit-jewellery-photo"
           onChange={(val) => {
             setJewelleryPhoto(val)
