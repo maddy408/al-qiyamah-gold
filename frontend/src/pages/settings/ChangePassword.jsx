@@ -1,8 +1,11 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { api } from '../../api/client'
+import { api, getToken } from '../../api/client'
+import { useAuth } from '../../context/AuthContext'
+import { updateOfflinePassword } from '../../offline/auth'
 
 export default function ChangePassword({ embedded = false }) {
+  const { user } = useAuth()
   const [currentPassword, setCurrentPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
   const [error, setError] = useState('')
@@ -16,6 +19,14 @@ export default function ChangePassword({ embedded = false }) {
     setSaving(true)
     try {
       await api.post('/auth/change-password', { current_password: currentPassword, new_password: newPassword })
+      if (user?.username) {
+        await updateOfflinePassword({
+          username: user.username,
+          newPassword,
+          token: getToken(),
+          user,
+        }).catch(() => {})
+      }
       setSuccess(true)
       setCurrentPassword('')
       setNewPassword('')

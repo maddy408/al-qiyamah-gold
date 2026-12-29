@@ -20,6 +20,7 @@ export function setSession(token, user) {
 export function clearSession() {
   localStorage.removeItem(TOKEN_KEY)
   localStorage.removeItem(USER_KEY)
+  localStorage.removeItem('aqg_session_meta')
 }
 
 export class ApiError extends Error {
@@ -36,6 +37,9 @@ export class ApiError extends Error {
  * "we're offline" (status 0 / TypeError) and react differently.
  */
 async function request(path, { method = 'GET', body, isForm = false, isBlob = false } = {}) {
+  if (!navigator.onLine) {
+    throw new ApiError('offline', 0, null)
+  }
   const headers = {}
   const token = getToken()
   if (token) headers['Authorization'] = `Bearer ${token}`
@@ -63,6 +67,9 @@ async function request(path, { method = 'GET', body, isForm = false, isBlob = fa
   if (!res.ok) {
     if (res.status === 401) {
       clearSession()
+      if (path !== '/auth/login') {
+        window.dispatchEvent(new CustomEvent('aqg:auth-invalid'))
+      }
     }
     throw new ApiError(data.error || 'Request failed', res.status, data)
   }

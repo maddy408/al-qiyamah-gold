@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api, ApiError } from '../../api/client'
 import { getDb } from '../../offline/db'
+import { onSyncStatus } from '../../offline/sync'
 
 export default function CustomerList() {
   const [q, setQ] = useState('')
@@ -10,6 +11,15 @@ export default function CustomerList() {
   const [page, setPage] = useState(1)
   const [offline, setOffline] = useState(false)
   const [loading, setLoading] = useState(true)
+  const [refreshTick, setRefreshTick] = useState(0)
+
+  useEffect(() => {
+    return onSyncStatus((detail) => {
+      if (detail?.type === 'synced' || detail?.type === 'pulled') {
+        setRefreshTick((t) => t + 1)
+      }
+    })
+  }, [])
 
   useEffect(() => {
     setLoading(true)
@@ -35,7 +45,12 @@ export default function CustomerList() {
                     (c.aqg_no || '').toLowerCase().includes(term)
                 )
               : all
-            filtered.sort((a, b) => Number(b.id) - Number(a.id))
+            filtered.sort((a, b) => {
+              const aPending = Number(a.id) < 0 ? 1 : 0
+              const bPending = Number(b.id) < 0 ? 1 : 0
+              if (aPending !== bPending) return bPending - aPending
+              return Number(b.id) - Number(a.id)
+            })
             const start = (page - 1) * 25
             setRows(filtered.slice(start, start + 25))
             setTotal(filtered.length)
@@ -44,7 +59,7 @@ export default function CustomerList() {
         .finally(() => setLoading(false))
     }, 300)
     return () => clearTimeout(t)
-  }, [q, page])
+  }, [q, page, refreshTick])
 
   return (
     <div className="space-y-4">

@@ -1,20 +1,27 @@
 import { useEffect, useState } from 'react'
 import { api } from '../../api/client'
 import { useAuth } from '../../context/AuthContext'
+import { getOfflineSettings } from '../../offline/cache'
 import ChangePassword from './ChangePassword'
 import Branches from './Branches'
 import Users from './Users'
 import AuditLog from './AuditLog'
 
 export default function SettingsHome() {
-  const { isAdmin, user } = useAuth()
+  const { isAdmin, user, isOfflineSession } = useAuth()
   const [activeTab, setActiveTab] = useState('account')
   const [form, setForm] = useState({ terms_text: '', id_proof_types: '', address_proof_types: '' })
   const [saved, setSaved] = useState(false)
   const [saving, setSaving] = useState(false)
 
   useEffect(() => {
-    api.get('/settings').then((res) => setForm((f) => ({ ...f, ...res.settings })))
+    api
+      .get('/settings')
+      .then((res) => setForm((f) => ({ ...f, ...res.settings })))
+      .catch(async () => {
+        const cached = await getOfflineSettings()
+        if (cached) setForm((f) => ({ ...f, ...cached }))
+      })
   }, [])
 
   async function saveGlobal(key) {
@@ -88,6 +95,11 @@ export default function SettingsHome() {
                   <h2 className="text-base font-semibold text-[#111827]">Account</h2>
                   <p className="text-xs text-[#6B7280]">
                     Signed in as <span className="font-medium text-[#374151]">{user?.name || (isAdmin ? 'Admin' : 'Branch Manager')}</span> ({isAdmin ? 'Admin' : 'Branch Manager'})
+                    {isOfflineSession && (
+                      <span className="ml-2 inline-flex items-center rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
+                        Offline Login
+                      </span>
+                    )}
                   </p>
                 </div>
               </div>

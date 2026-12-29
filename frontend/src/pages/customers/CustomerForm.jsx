@@ -23,6 +23,21 @@ export default function CustomerForm() {
 
   useEffect(() => {
     if (isEdit) {
+      const loadFromCache = async () => {
+        const db = await getDb()
+        const c = await db.get('customers', Number(id))
+        if (c) {
+          const next = { ...empty }
+          for (const k of Object.keys(empty)) {
+            next[k] = c[k] ?? ''
+          }
+          setForm(next)
+        }
+      }
+      if (Number(id) < 0) {
+        loadFromCache()
+        return
+      }
       api
         .get(`/customers/${id}`)
         .then((res) => {
@@ -35,15 +50,7 @@ export default function CustomerForm() {
         })
         .catch(async (err) => {
           if (err instanceof ApiError && err.status === 0) {
-            const db = await getDb()
-            const c = await db.get('customers', Number(id))
-            if (c) {
-              const next = { ...empty }
-              for (const k of Object.keys(empty)) {
-                next[k] = c[k] ?? ''
-              }
-              setForm(next)
-            }
+            await loadFromCache()
           }
         })
     }

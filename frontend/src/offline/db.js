@@ -1,7 +1,7 @@
 import { openDB } from 'idb'
 
 const DB_NAME = 'aqg-offline'
-const DB_VERSION = 1
+const DB_VERSION = 2
 
 export function getDb() {
   return openDB(DB_NAME, DB_VERSION, {
@@ -22,6 +22,9 @@ export function getDb() {
       }
       if (!db.objectStoreNames.contains('meta')) {
         db.createObjectStore('meta', { keyPath: 'key' })
+      }
+      if (!db.objectStoreNames.contains('offline_auth')) {
+        db.createObjectStore('offline_auth', { keyPath: 'username' })
       }
     },
   })

@@ -64,6 +64,7 @@ final class AuthController
 
         Response::ok([
             'token' => $token,
+            'session_lifetime_min' => (int) $config['session']['lifetime_min'],
             'user' => [
                 'id' => (int) $user['id'],
                 'name' => $user['name'],
@@ -87,7 +88,11 @@ final class AuthController
 
     public static function me(): void
     {
-        Response::ok(['user' => Auth::user()]);
+        $config = Config::get();
+        Response::ok([
+            'user' => Auth::user(),
+            'session_lifetime_min' => (int) $config['session']['lifetime_min'],
+        ]);
     }
 
     public static function changePassword(array $input): void

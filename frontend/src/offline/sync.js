@@ -176,7 +176,9 @@ export async function pushOutbox() {
         const realId = Number(res.id)
         tempIdMap[item.temp_id] = realId
         await db.delete('customers', item.temp_id)
+        const existingLocal = await db.get('customers', realId).catch(() => null)
         await db.put('customers', {
+          ...(existingLocal || {}),
           ...item.customer,
           id: realId,
           aqg_no: res.aqg_no,
@@ -227,39 +229,45 @@ export async function pushOutbox() {
           const updatedBill = { ...b, customer_id: tempIdMap[b.customer_id] }
           await db.put('outbox', updatedBill)
           preparedBills.push(updatedBill)
+        } else if (b.customer_id && Number(b.customer_id) < 0) {
+          failed++
+          lastError = 'Waiting for offline customer sync to complete first'
+          await db.put('outbox', { ...b, sync_status: 'failed', sync_error: lastError })
         } else {
           preparedBills.push(b)
         }
       }
 
-      let result
-      try {
-        result = await api.post('/sync/push', { bills: preparedBills })
-      } catch (e) {
-        if (e instanceof ApiError && e.status === 0) {
-          emitStatus({ type: 'offline' })
-          return { pushed, remaining: await db.count('outbox'), failed }
+      if (preparedBills.length > 0) {
+        let result
+        try {
+          result = await api.post('/sync/push', { bills: preparedBills })
+        } catch (e) {
+          if (e instanceof ApiError && e.status === 0) {
+            emitStatus({ type: 'offline' })
+            return { pushed, remaining: await db.count('outbox'), failed }
+          }
+          failed += preparedBills.length
+          lastError = e.message || 'Sync request failed'
+          for (const b of preparedBills) {
+            await db.put('outbox', { ...b, sync_status: 'failed', sync_error: lastError })
+          }
+          const remaining = await db.count('outbox')
+          emitStatus({ type: 'failed', pushed, failed, remaining, lastError })
+          return { pushed, remaining, failed, lastError }
         }
-        failed += preparedBills.length
-        lastError = e.message || 'Sync request failed'
-        for (const b of preparedBills) {
-          await db.put('outbox', { ...b, sync_status: 'failed', sync_error: lastError })
-        }
-        const remaining = await db.count('outbox')
-        emitStatus({ type: 'failed', pushed, failed, remaining, lastError })
-        return { pushed, remaining, failed, lastError }
-      }
 
-      for (const r of result.results || []) {
-        if (r.ok) {
-          await db.delete('outbox', r.uuid)
-          pushed++
-        } else {
-          failed++
-          lastError = r.error || 'Server error while saving this bill'
-          const orig = preparedBills.find((b) => b.uuid === r.uuid)
-          if (orig) {
-            await db.put('outbox', { ...orig, sync_status: 'failed', sync_error: lastError })
+        for (const r of result.results || []) {
+          if (r.ok) {
+            await db.delete('outbox', r.uuid)
+            pushed++
+          } else {
+            failed++
+            lastError = r.error || 'Server error while saving this bill'
+            const orig = preparedBills.find((b) => b.uuid === r.uuid)
+            if (orig) {
+              await db.put('outbox', { ...orig, sync_status: 'failed', sync_error: lastError })
+            }
           }
         }
       }

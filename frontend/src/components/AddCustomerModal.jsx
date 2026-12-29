@@ -1,5 +1,7 @@
 import { useState } from 'react'
-import { api } from '../api/client'
+import { api, ApiError } from '../api/client'
+import { lookupCustomerByMobile } from '../api/customers'
+import { queueOfflineCustomerCreate } from '../offline/sync'
 import { useSettings, csvList } from '../hooks/useSettings'
 
 const emptyForm = {
@@ -41,11 +43,27 @@ export default function AddCustomerModal({ open, onClose, onCreated }) {
 
     setSaving(true)
     try {
-      const fd = new FormData()
-      Object.entries(form).forEach(([k, v]) => fd.append(k, v ?? ''))
-      if (photo) fd.append('photo', photo)
-      const res = await api.postForm('/customers', fd)
-      const created = { ...form, id: res.id, aqg_no: res.aqg_no }
+      const existing = await lookupCustomerByMobile(form.mobile)
+      if (existing) {
+        setError(`A customer with mobile ${form.mobile} already exists (${existing.aqg_no} — ${existing.name})`)
+        setSaving(false)
+        return
+      }
+      let created
+      try {
+        const fd = new FormData()
+        Object.entries(form).forEach(([k, v]) => fd.append(k, v ?? ''))
+        if (photo) fd.append('photo', photo)
+        const res = await api.postForm('/customers', fd)
+        created = { ...form, id: res.id, aqg_no: res.aqg_no }
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 0) {
+          const queued = await queueOfflineCustomerCreate(form)
+          created = queued.customer
+        } else {
+          throw err
+        }
+      }
       setForm(emptyForm)
       setPhoto(null)
       onCreated(created)

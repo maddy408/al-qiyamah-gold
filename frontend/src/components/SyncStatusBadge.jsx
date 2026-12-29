@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import { getOutbox, onSyncStatus, isOnline, pushOutbox } from '../offline/sync'
+import { useAuth } from '../context/AuthContext'
 
 export default function SyncStatusBadge() {
+  const { isOfflineSession } = useAuth()
   const [online, setOnline] = useState(isOnline())
   const [pending, setPending] = useState(0)
   const [failedCount, setFailedCount] = useState(0)
@@ -51,6 +53,16 @@ export default function SyncStatusBadge() {
 
   return (
     <div className="relative inline-flex items-center gap-2">
+      {isOfflineSession && (
+        <span
+          data-testid="offline-session-badge"
+          title="Signed in using locally verified offline credentials"
+          className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-3 py-1 text-[12px] font-semibold text-amber-800"
+        >
+          <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+          <span>Offline Login</span>
+        </span>
+      )}
       <button
         type="button"
         onClick={() => pushOutbox().catch(() => {})}
@@ -94,7 +106,11 @@ export default function SyncStatusBadge() {
         )}
       </button>
       {hasError && lastError && (
-        <span className="hidden max-w-[220px] truncate text-xs text-red-600 lg:inline" title={lastError}>
+        <span
+          data-testid="sync-error-message"
+          className="hidden max-w-[260px] truncate rounded-full border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-medium text-red-700 lg:inline"
+          title={lastError}
+        >
           {lastError}
         </span>
       )}

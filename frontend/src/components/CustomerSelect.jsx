@@ -35,6 +35,12 @@ export default function CustomerSelect({ selectedId, selectedLabel, onSelect, on
         if (err instanceof ApiError && err.status === 0) {
           const db = await getDb()
           const all = await db.getAll('customers')
+          all.sort((a, b) => {
+            const aPending = Number(a.id) < 0 ? 1 : 0
+            const bPending = Number(b.id) < 0 ? 1 : 0
+            if (aPending !== bPending) return bPending - aPending
+            return Number(b.id) - Number(a.id)
+          })
           const q = query.trim().toLowerCase()
           const filtered = q
             ? all.filter(

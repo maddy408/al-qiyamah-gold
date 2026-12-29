@@ -32,6 +32,7 @@ final class SyncController
             } catch (InvalidArgumentException $e) {
                 $results[] = ['uuid' => $uuid, 'ok' => false, 'error' => $e->getMessage()];
             } catch (\Throwable $e) {
+                error_log('SyncController::push bill error (uuid=' . ($uuid ?? 'null') . '): ' . $e->getMessage());
                 $results[] = ['uuid' => $uuid, 'ok' => false, 'error' => 'Server error while saving this bill'];
             }
         }

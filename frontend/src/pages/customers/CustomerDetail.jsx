@@ -37,12 +37,25 @@ export default function CustomerDetail() {
       if (active) setBills([...pendingBills, ...custBills])
     }
 
+    if (Number(id) < 0) {
+      loadOffline()
+      return () => {
+        active = false
+      }
+    }
+
     api
       .get(`/customers/${id}`)
-      .then((res) => {
+      .then(async (res) => {
         if (!active) return
         setCustomer(res.customer)
         setOffline(false)
+        try {
+          const db = await getDb()
+          await db.put('customers', res.customer)
+        } catch {
+          /* ignore cache write failure */
+        }
       })
       .catch(async (err) => {
         if (err instanceof ApiError && err.status === 0) {

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api } from '../api/client'
+import { getDb } from '../offline/db'
 import BrandLogo from '../components/BrandLogo'
 import necklaceBg from '../assets/images/branch-necklace.jpg'
 
@@ -59,8 +60,31 @@ export default function BranchSelect() {
   useEffect(() => {
     api
       .get('/public/branches')
-      .then((res) => setBranches(res.branches || []))
-      .catch(() => setError('Could not load branches. Check your connection and reload.'))
+      .then(async (res) => {
+        const list = res.branches || []
+        setBranches(list)
+        try {
+          const db = await getDb()
+          const tx = db.transaction('branches', 'readwrite')
+          await Promise.all(list.map((b) => tx.objectStore('branches').put(b)))
+          await tx.done
+        } catch {
+          /* ignore cache write failure */
+        }
+      })
+      .catch(async () => {
+        try {
+          const db = await getDb()
+          const cached = await db.getAll('branches')
+          if (cached.length > 0) {
+            setBranches(cached)
+            return
+          }
+        } catch {
+          /* ignore */
+        }
+        setError('Could not load branches. Check your connection and reload.')
+      })
   }, [])
 
   return (

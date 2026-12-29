@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { useNavigate, useParams, Navigate, Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { api } from '../api/client'
+import { getDb } from '../offline/db'
+import { hasAnyOfflineCredentials } from '../offline/auth'
 import BrandLogo from '../components/BrandLogo'
 import necklaceBg from '../assets/images/branch-necklace.jpg'
 import banglesBg from '../assets/images/sidebar-bangles.png'
@@ -87,13 +89,35 @@ export default function Login() {
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+  const [online, setOnline] = useState(navigator.onLine)
+  const [hasOfflineAccount, setHasOfflineAccount] = useState(false)
+
+  useEffect(() => {
+    const onOnline = () => setOnline(true)
+    const onOffline = () => setOnline(false)
+    window.addEventListener('online', onOnline)
+    window.addEventListener('offline', onOffline)
+    hasAnyOfflineCredentials().then(setHasOfflineAccount).catch(() => {})
+    return () => {
+      window.removeEventListener('online', onOnline)
+      window.removeEventListener('offline', onOffline)
+    }
+  }, [])
 
   useEffect(() => {
     if (!branchCode) return
     api
       .get('/public/branches')
       .then((res) => setBranch((res.branches || []).find((b) => b.code === branchCode) || null))
-      .catch(() => {})
+      .catch(async () => {
+        try {
+          const db = await getDb()
+          const cached = await db.getAll('branches')
+          setBranch(cached.find((b) => b.code === branchCode) || null)
+        } catch {
+          /* ignore */
+        }
+      })
   }, [branchCode])
 
   if (user) return <Navigate to="/dashboard" replace />
@@ -101,10 +125,6 @@ export default function Login() {
   async function handleSubmit(e) {
     e.preventDefault()
     setError('')
-    if (!navigator.onLine) {
-      setError('First login on this device requires an internet connection.')
-      return
-    }
     setLoading(true)
     try {
       await login(username, password)
@@ -285,6 +305,20 @@ export default function Login() {
             >
               Change Branch →
             </Link>
+          </div>
+        )}
+
+        {!online && (
+          <div
+            data-testid="offline-login-indicator"
+            className="mt-4 flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2 text-xs font-medium text-amber-800"
+          >
+            <span className="h-2 w-2 shrink-0 rounded-full bg-amber-500" />
+            <span>
+              {hasOfflineAccount
+                ? 'Offline Login — Sign in with your previously verified credentials'
+                : 'Offline Mode — First login on this device requires an internet connection'}
+            </span>
           </div>
         )}
 

@@ -146,6 +146,14 @@ export default function BillView() {
     }
     const br = brMap.get(Number(cached.branch_id))
     const cust = custMap.get(Number(cached.customer_id))
+    const items = (cached.items || []).map((it, i) => ({
+      ...it,
+      id: it.id || i + 1,
+      net_weight: it.net_weight ?? Math.max(0, Number(it.gross_weight || 0) - Number(it.stone_weight || 0)),
+    }))
+    const totalGross = cached.total_gross_weight ?? items.reduce((s, it) => s + Number(it.gross_weight || 0), 0)
+    const totalStone = cached.total_stone_weight ?? items.reduce((s, it) => s + Number(it.stone_weight || 0), 0)
+    const totalNet = cached.total_net_weight ?? Math.max(0, Number(totalGross) - Number(totalStone))
     setOffline(true)
     setBill({
       ...cached,
@@ -159,9 +167,12 @@ export default function BillView() {
       occupation: cached.occupation || cust?.occupation || '',
       dob: cached.dob || cust?.dob || '',
       customer_email: cached.customer_email || cust?.email || '',
+      total_gross_weight: totalGross,
+      total_stone_weight: totalStone,
+      total_net_weight: totalNet,
       final_amount_formatted: cached.final_amount_formatted || formatINR(cached.final_amount),
       final_amount_words: cached.final_amount_words || '',
-      items: cached.items || [],
+      items,
     })
     setTemplate(cached.default_print_size || br?.default_print_size || 'A4')
   }
@@ -173,10 +184,16 @@ export default function BillView() {
     }
     api
       .get(`/bills/${id}`)
-      .then((res) => {
+      .then(async (res) => {
         setOffline(false)
         setBill(res.bill)
         setTemplate(res.bill.default_print_size || 'A4')
+        try {
+          const db = await getDb()
+          await db.put('bills', res.bill)
+        } catch {
+          /* ignore cache write failure */
+        }
       })
       .catch(async (err) => {
         if (err instanceof ApiError && err.status === 0) {

@@ -83,6 +83,12 @@ export default function BillList() {
                   branch_name: b.branch_name || br?.name || '—',
                   customer_name: b.customer_name || c?.name || '—',
                   customer_mobile: b.customer_mobile || c?.mobile || '—',
+                  total_net_weight:
+                    b.total_net_weight ??
+                    (b.items || []).reduce(
+                      (s, it) => s + Math.max(0, Number(it.gross_weight || 0) - Number(it.stone_weight || 0)),
+                      0
+                    ),
                 }
               })
               .filter((b) => {
