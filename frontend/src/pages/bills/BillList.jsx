@@ -128,6 +128,28 @@ export default function BillList() {
     }
   }, [branchId, q, from, to, status])
 
+  const handleCancelBill = async (b) => {
+    const reason = window.prompt(`Enter reason to cancel bill ${b.bill_no}:`, 'Cancelled by user')
+    if (reason === null) return
+    try {
+      await api.post(`/bills/${b.id}/cancel`, { reason })
+      setRows((prev) => prev.map((row) => (row.id === b.id ? { ...row, status: 'cancelled' } : row)))
+    } catch (err) {
+      alert(err.message || 'Could not cancel bill')
+    }
+  }
+
+  const handleDeleteBill = async (b) => {
+    if (!window.confirm(`Delete bill ${b.bill_no}? This cannot be undone.`)) return
+    try {
+      await api.delete(`/bills/${b.id}`)
+      setRows((prev) => prev.filter((row) => row.id !== b.id))
+      setTotal((t) => Math.max(0, t - 1))
+    } catch (err) {
+      alert(err.message || 'Could not delete bill')
+    }
+  }
+
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
@@ -203,7 +225,29 @@ export default function BillList() {
                 <td>{formatWeight(b.total_net_weight)}</td>
                 <td>{formatINR(b.final_amount)} {b.amount_edited ? <span title="Final amount was edited" className="text-amber-500">✎</span> : null}</td>
                 <td><span className={`rounded px-2 py-0.5 text-xs ${b.status === 'cancelled' ? 'bg-red-50 text-red-600' : 'bg-green-50 text-green-700'}`}>{b.status}</span></td>
-                <td><Link to={`/bills/${b.id}`} className="text-brand-magenta hover:underline">View</Link></td>
+                <td>
+                  <div className="flex items-center gap-2">
+                    <Link to={`/bills/${b.id}`} title="View" className="rounded p-1 text-brand-magenta hover:bg-pink-50">
+                      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                    </Link>
+                    <Link to={`/bills/${b.id}/edit`} title="Edit" className="rounded p-1 text-blue-600 hover:bg-blue-50">
+                      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+                    </Link>
+                    <Link to={`/bills/${b.id}?print=1`} title="Print" className="rounded p-1 text-gray-700 hover:bg-gray-100">
+                      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+                    </Link>
+                    {!offline && b.status !== 'cancelled' && (
+                      <button type="button" title="Cancel" onClick={() => handleCancelBill(b)} className="rounded p-1 text-amber-600 hover:bg-amber-50">
+                        <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg>
+                      </button>
+                    )}
+                    {!offline && (
+                      <button type="button" title="Delete" onClick={() => handleDeleteBill(b)} className="rounded p-1 text-red-600 hover:bg-red-50">
+                        <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                      </button>
+                    )}
+                  </div>
+                </td>
               </tr>
             ))}
           </tbody>

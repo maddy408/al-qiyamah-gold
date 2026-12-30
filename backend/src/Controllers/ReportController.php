@@ -137,6 +137,67 @@ final class ReportController
         CustomerController::history($customerId);
     }
 
+    public static function customerBills(): void
+    {
+        $user = Auth::user();
+        $pdo = Database::connection();
+        $branchId = Auth::resolveViewBranchId($user, isset($_GET['branch_id']) && $_GET['branch_id'] !== '' ? (int) $_GET['branch_id'] : null);
+        $customerId = isset($_GET['customer_id']) && $_GET['customer_id'] !== '' ? (int) $_GET['customer_id'] : null;
+        $q = trim((string) ($_GET['q'] ?? ''));
+
+        $where = ["bi.status = 'active'"];
+        $params = [];
+        if ($branchId) {
+            $where[] = 'bi.branch_id = ?';
+            $params[] = $branchId;
+        }
+        if ($customerId) {
+            $where[] = 'bi.customer_id = ?';
+            $params[] = $customerId;
+        }
+        if ($q !== '') {
+            $where[] = '(c.name LIKE ? OR c.mobile LIKE ? OR c.aqg_no LIKE ?)';
+            $like = "%$q%";
+            array_push($params, $like, $like, $like);
+        }
+        if (!empty($_GET['from']) && !empty($_GET['to'])) {
+            $where[] = 'bi.bill_date BETWEEN ? AND ?';
+            array_push($params, $_GET['from'] . ' 00:00:00', $_GET['to'] . ' 23:59:59');
+        }
+
+        $whereSql = implode(' AND ', $where);
+        $stmt = $pdo->prepare(
+            "SELECT bi.id, bi.bill_no, bi.bill_date, bi.total_gross_weight, bi.total_stone_weight,
+                    bi.total_net_weight, bi.final_amount, bi.status,
+                    b.name AS branch_name,
+                    c.id AS customer_id, c.aqg_no, c.name AS customer_name, c.mobile AS customer_mobile
+             FROM bills bi
+             LEFT JOIN branches b ON b.id = bi.branch_id
+             LEFT JOIN customers c ON c.id = bi.customer_id
+             WHERE $whereSql
+             ORDER BY bi.bill_date DESC
+             LIMIT 200"
+        );
+        $stmt->execute($params);
+        $bills = $stmt->fetchAll();
+
+        $totalAmount = 0.0;
+        $totalNet = 0.0;
+        foreach ($bills as $b) {
+            $totalAmount += (float) $b['final_amount'];
+            $totalNet += (float) $b['total_net_weight'];
+        }
+
+        Response::ok([
+            'bills' => $bills,
+            'totals' => [
+                'count' => count($bills),
+                'total_amount' => round($totalAmount, 2),
+                'total_net_weight' => round($totalNet, 3),
+            ],
+        ]);
+    }
+
     /** CSV export (opens in Excel) for the bill list under the given filters. */
     public static function exportCsv(): void
     {

@@ -1,13 +1,18 @@
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api, ApiError } from '../../api/client'
+import BillPhotoImg from '../../components/BillPhotoImg'
 import { getDb } from '../../offline/db'
 import { formatINR, formatDate } from '../../utils/format'
 
 export default function CustomerDetail() {
   const { id } = useParams()
+  const navigate = useNavigate()
   const [customer, setCustomer] = useState(null)
   const [bills, setBills] = useState([])
+  const [photos, setPhotos] = useState([])
+  const [uploadingPhoto, setUploadingPhoto] = useState(false)
+  const [photoMsg, setPhotoMsg] = useState('')
   const [offline, setOffline] = useState(false)
   const [notFound, setNotFound] = useState(false)
 
@@ -49,6 +54,7 @@ export default function CustomerDetail() {
       .then(async (res) => {
         if (!active) return
         setCustomer(res.customer)
+        setPhotos(res.photos || [])
         setOffline(false)
         try {
           const db = await getDb()
@@ -85,6 +91,39 @@ export default function CustomerDetail() {
     </div>
   )
 
+  const handlePhotoUpload = async (type, file) => {
+    if (!file) return
+    setUploadingPhoto(true)
+    setPhotoMsg('')
+    try {
+      const fd = new FormData()
+      fd.append(type === 'customer' ? 'customer_photo' : 'jewellery_photo', file)
+      await api.postForm(`/customers/${id}/photos`, fd)
+      const res = await api.get(`/customers/${id}`)
+      setCustomer(res.customer)
+      setPhotos(res.photos || [])
+      setPhotoMsg('Photo uploaded successfully.')
+    } catch (err) {
+      setPhotoMsg(err.message || 'Failed to upload photo')
+    } finally {
+      setUploadingPhoto(false)
+    }
+  }
+
+  const handleDelete = async () => {
+    if (!window.confirm(`Delete customer "${customer.name}" (${customer.aqg_no})?`)) return
+    try {
+      await api.delete(`/customers/${id}`)
+      navigate('/customers')
+    } catch (err) {
+      alert(err.message || 'Could not delete customer')
+    }
+  }
+
+  const customerPhotos = photos.filter((p) => p.photo_type === 'customer')
+  const jewelleryPhotos = photos.filter((p) => p.photo_type === 'jewellery')
+  const lastBill = bills[0] || null
+
   return (
     <div className="space-y-6">
       {offline && (
@@ -92,13 +131,18 @@ export default function CustomerDetail() {
           Offline mode — showing cached customer profile and purchase history.
         </div>
       )}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h1 className="text-xl font-semibold">{customer.name}</h1>
           <div className="font-mono text-xs text-gray-400">{customer.aqg_no}</div>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Link to={`/customers/${id}/edit`} className="btn-outline">Edit</Link>
+          {!offline && (
+            <button type="button" onClick={handleDelete} className="btn-outline text-red-600 border-red-200 hover:bg-red-50">
+              Delete
+            </button>
+          )}
           <Link to={`/bills/new?customer_id=${id}`} className="btn-primary">+ New Bill</Link>
         </div>
       </div>
@@ -111,6 +155,73 @@ export default function CustomerDetail() {
         {row('ID Proof', customer.id_proof_type && `${customer.id_proof_type}: ${customer.id_proof_number}`)}
         {row('Address Proof', customer.address_proof_type && `${customer.address_proof_type}: ${customer.address_proof_number}`)}
         <div className="col-span-2 sm:col-span-3">{row('Address', customer.address)}</div>
+      </div>
+
+      {lastBill && (
+        <div className="card flex flex-wrap items-center justify-between gap-4 border-l-4 border-brand-magenta p-4">
+          <div>
+            <div className="text-xs font-semibold uppercase tracking-wide text-brand-magenta">Last Billing</div>
+            <div className="mt-1 text-sm font-medium text-gray-800">
+              {lastBill.bill_no} — {formatDate(lastBill.bill_date)} — <span className="font-semibold">{formatINR(lastBill.final_amount)}</span>
+            </div>
+          </div>
+          {!String(lastBill.id).startsWith('pending-') && (
+            <Link to={`/bills/${lastBill.id}`} className="btn-outline text-xs">View Last Bill</Link>
+          )}
+        </div>
+      )}
+
+      <div className="card p-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="text-sm font-semibold text-brand-magenta">Customer &amp; Jewellery Photos</div>
+          {!offline && (
+            <div className="flex flex-wrap gap-2">
+              <label className="btn-outline cursor-pointer text-xs">
+                {uploadingPhoto ? 'Uploading…' : '+ Add Customer Photo'}
+                <input type="file" accept="image/*" className="hidden" disabled={uploadingPhoto} onChange={(e) => handlePhotoUpload('customer', e.target.files?.[0])} />
+              </label>
+              <label className="btn-outline cursor-pointer text-xs">
+                {uploadingPhoto ? 'Uploading…' : '+ Add Jewellery Photo'}
+                <input type="file" accept="image/*" className="hidden" disabled={uploadingPhoto} onChange={(e) => handlePhotoUpload('jewellery', e.target.files?.[0])} />
+              </label>
+            </div>
+          )}
+        </div>
+        {photoMsg && <div className="text-xs text-brand-magenta">{photoMsg}</div>}
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+          <div>
+            <div className="mb-2 text-xs font-medium text-gray-500">Customer Photos ({customerPhotos.length})</div>
+            {customerPhotos.length > 0 ? (
+              <div className="grid grid-cols-3 gap-2">
+                {customerPhotos.map((p) => (
+                  <div key={p.id} className="overflow-hidden rounded-lg border bg-gray-50">
+                    <BillPhotoImg path={p.photo_path} alt="Customer" className="h-24 w-full object-cover" />
+                  </div>
+                ))}
+              </div>
+            ) : customer.customer_photo_path ? (
+              <BillPhotoImg path={customer.customer_photo_path} alt="Customer" className="h-24 w-24 rounded-lg border object-cover" />
+            ) : (
+              <div className="text-xs text-gray-400">No customer photos yet.</div>
+            )}
+          </div>
+          <div>
+            <div className="mb-2 text-xs font-medium text-gray-500">Jewellery Photos ({jewelleryPhotos.length})</div>
+            {jewelleryPhotos.length > 0 ? (
+              <div className="grid grid-cols-3 gap-2">
+                {jewelleryPhotos.map((p) => (
+                  <div key={p.id} className="overflow-hidden rounded-lg border bg-gray-50">
+                    <BillPhotoImg path={p.photo_path} alt="Jewellery" className="h-24 w-full object-cover" />
+                  </div>
+                ))}
+              </div>
+            ) : customer.jewellery_photo_path ? (
+              <BillPhotoImg path={customer.jewellery_photo_path} alt="Jewellery" className="h-24 w-24 rounded-lg border object-cover" />
+            ) : (
+              <div className="text-xs text-gray-400">No jewellery photos yet.</div>
+            )}
+          </div>
+        </div>
       </div>
 
       <div className="card overflow-x-auto">

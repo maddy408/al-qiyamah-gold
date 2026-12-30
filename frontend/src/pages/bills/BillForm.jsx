@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { useBranchFilter } from '../../context/BranchFilterContext'
 import { useSettings, csvList } from '../../hooks/useSettings'
@@ -47,10 +47,10 @@ function round(n, d) {
 
 function SectionHeader({ title, subtitle }) {
   return (
-    <div className="flex items-center justify-between border-b border-[#F7E5EE] bg-[#FFF8FB] px-6 py-3.5">
-      <div className="flex items-center gap-2.5">
-        <span className="h-5 w-1.5 rounded-full bg-gradient-to-b from-[#FF2A87] to-[#C8045D]" />
-        <h2 className="text-[14.5px] font-bold text-brand-magenta">{title}</h2>
+    <div className="flex items-center justify-between border-b border-[#F7E5EE] bg-[#FFF8FB] px-4 py-2">
+      <div className="flex items-center gap-2">
+        <span className="h-4 w-1 rounded-full bg-gradient-to-b from-[#FF2A87] to-[#C8045D]" />
+        <h2 className="text-[13.5px] font-bold text-brand-magenta">{title}</h2>
       </div>
       {subtitle && <span className="text-xs text-[#6B7280]">{subtitle}</span>}
     </div>
@@ -58,6 +58,8 @@ function SectionHeader({ title, subtitle }) {
 }
 
 export default function BillForm() {
+  const { id: editBillId } = useParams()
+  const isEdit = Boolean(editBillId)
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const { user, isAdmin } = useAuth()
@@ -86,6 +88,50 @@ export default function BillForm() {
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
   const [savedResult, setSavedResult] = useState(null)
+
+  useEffect(() => {
+    if (!isEdit) return
+    api
+      .get(`/bills/${editBillId}`)
+      .then((res) => {
+        const b = res.bill || {}
+        setBranchId(b.branch_id || '')
+        setBillDate((b.bill_date || '').slice(0, 10) || new Date().toISOString().slice(0, 10))
+        setCustomerId(b.customer_id || null)
+        setCustomer({
+          name: b.customer_name || '',
+          occupation: b.customer_occupation || '',
+          dob: b.customer_dob || '',
+          address: b.customer_address || '',
+          mobile: b.customer_mobile || '',
+          email: b.customer_email || '',
+          id_proof_type: b.id_proof_type || '',
+          id_proof_number: b.id_proof_number || '',
+          address_proof_type: b.address_proof_type || '',
+          address_proof_number: b.address_proof_number || '',
+        })
+        setNominee({
+          name: b.nominee_name || '',
+          relation: b.nominee_relation || '',
+          phone: b.nominee_phone || '',
+          address: b.nominee_address || '',
+        })
+        if (Array.isArray(b.items) && b.items.length > 0) {
+          setItems(
+            b.items.map((it) => ({
+              description: it.description || '',
+              purity: it.purity || '22K',
+              hallmark: Boolean(Number(it.hallmark)),
+              gross_weight: String(it.gross_weight ?? ''),
+              stone_weight: String(it.stone_weight ?? '0'),
+              rate_per_gram: String(it.rate_per_gram ?? ''),
+            }))
+          )
+        }
+        setFinalAmountOverride(b.final_amount != null ? String(b.final_amount) : '')
+      })
+      .catch((err) => setError(err.message || 'Could not load bill for editing'))
+  }, [isEdit, editBillId])
 
   function populateCustomer(c) {
     setCustomerId(c.id)
@@ -336,10 +382,27 @@ export default function BillForm() {
         })),
         final_amount: round(finalAmount, 2),
       }
-      const result = await createBill(payload, { photoFile: photo, customerPhoto, jewelleryPhoto })
-      setSavedResult(result)
-      if (result.ok) {
-        navigate(`/bills/${result.id}`)
+      if (isEdit) {
+        await api.put(`/bills/${editBillId}`, {
+          ...payload,
+          customer_occupation: customer.occupation,
+          customer_dob: customer.dob,
+          customer_address: customer.address,
+          customer_email: customer.email,
+        })
+        if (customerPhoto || jewelleryPhoto) {
+          const pfd = new FormData()
+          if (customerPhoto) pfd.append('customer_photo', customerPhoto)
+          if (jewelleryPhoto) pfd.append('jewellery_photo', jewelleryPhoto)
+          await api.postForm(`/bills/${editBillId}/photos`, pfd)
+        }
+        navigate(`/bills/${editBillId}`)
+      } else {
+        const result = await createBill(payload, { photoFile: photo, customerPhoto, jewelleryPhoto })
+        setSavedResult(result)
+        if (result.ok) {
+          navigate(`/bills/${result.id}`)
+        }
       }
     } catch (err) {
       setError(err.message)
@@ -395,51 +458,47 @@ export default function BillForm() {
           </div>
         </div>
 
-        {/* Bill Information */}
-        <section className="card overflow-hidden">
-          <SectionHeader title="Bill Information" />
-          <div className="grid grid-cols-1 gap-4 p-6 sm:grid-cols-2 lg:grid-cols-4">
-            <div>
-              <label className="label">Branch</label>
-              {isAdmin ? (
-                <select className="input" value={branchId} onChange={(e) => setBranchId(e.target.value)} required>
-                  <option value="">Select branch</option>
-                  {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-                </select>
-              ) : (
-                <input className="input bg-gray-50" value={branches.find((b) => b.id === branchId)?.name || ''} disabled />
-              )}
-            </div>
-            <div>
-              <label className="label">Date</label>
-              <input type="date" className="input" value={billDate} onChange={(e) => setBillDate(e.target.value)} required />
-            </div>
-          </div>
-        </section>
-
-        {/* Customer Details */}
+        {/* Bill & Customer Details (compact top row) */}
         <section className="card">
           <SectionHeader
-            title="Customer Details"
-            subtitle={customerId ? `Selected Customer ID: #${customerId}${customer.aqg_no ? ` (${customer.aqg_no})` : ''}` : 'Select an existing customer or add a new one'}
+            title="Bill & Customer Details"
+            subtitle={customerId ? `Selected: #${customerId}${customer.aqg_no ? ` (${customer.aqg_no})` : ''}` : 'Select branch, date & customer'}
           />
-          <div className="space-y-5 p-6">
-            {/* Single Searchable Customer Dropdown + Pink Add Customer Button */}
-            <div className="flex flex-col gap-3 rounded-xl border border-[#F5DCE8] bg-[#FFF8FB] p-4 sm:flex-row sm:items-center">
-              <CustomerSelect
-                key={selectRefreshKey}
-                selectedId={customerId}
-                selectedLabel={selectedLabel}
-                onSelect={handleSelectCustomer}
-                onClear={handleClearCustomer}
-              />
-              <button
-                type="button"
-                onClick={handleOpenAddCustomer}
-                className="btn-primary shrink-0 px-5 py-2.5"
-              >
-                + Add Customer
-              </button>
+          <div className="space-y-3 p-3.5">
+            <div className="grid grid-cols-1 gap-3 lg:grid-cols-12 lg:items-end">
+              <div className="lg:col-span-2">
+                <label className="label">Branch</label>
+                {isAdmin ? (
+                  <select className="input" value={branchId} onChange={(e) => setBranchId(e.target.value)} required>
+                    <option value="">Select branch</option>
+                    {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+                  </select>
+                ) : (
+                  <input className="input bg-gray-50" value={branches.find((b) => b.id === branchId)?.name || ''} disabled />
+                )}
+              </div>
+              <div className="lg:col-span-2">
+                <label className="label">Date</label>
+                <input type="date" className="input" value={billDate} onChange={(e) => setBillDate(e.target.value)} required />
+              </div>
+              <div className="lg:col-span-8 flex flex-col gap-2 sm:flex-row sm:items-center">
+                <div className="flex-1">
+                  <CustomerSelect
+                    key={selectRefreshKey}
+                    selectedId={customerId}
+                    selectedLabel={selectedLabel}
+                    onSelect={handleSelectCustomer}
+                    onClear={handleClearCustomer}
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={handleOpenAddCustomer}
+                  className="btn-primary shrink-0 px-4 py-2"
+                >
+                  + Add Customer
+                </button>
+              </div>
             </div>
 
             {!showAddForm && customerId && (
@@ -464,7 +523,12 @@ export default function BillForm() {
             )}
 
             {showAddForm && (
-              <div className="space-y-5">
+              <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+                <div className="max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl space-y-5">
+                  <div className="flex items-center justify-between border-b pb-3">
+                    <h3 className="text-lg font-semibold text-brand-magenta">Add New Customer</h3>
+                    <button type="button" onClick={() => setShowAddForm(false)} className="rounded-lg px-2 py-1 text-gray-500 hover:bg-gray-100">✕</button>
+                  </div>
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                   <div>
                     <label className="label">Mobile (அலைபேசி எண்) *</label>
@@ -539,6 +603,18 @@ export default function BillForm() {
                     <label className="label">Photo / Scan</label>
                     <input type="file" accept="image/*,.pdf" className="input !py-1.5 text-sm" onChange={(e) => setNewCustomerPhoto(e.target.files[0])} />
                   </div>
+                </div>
+
+                {newCustomerError && (
+                  <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-700">{newCustomerError}</div>
+                )}
+
+                <div className="flex justify-end gap-2.5 border-t border-[#F7E5EE] pt-4">
+                  <button type="button" className="btn-outline" onClick={handleCancelAddCustomer}>Cancel</button>
+                  <button type="button" className="btn-primary" disabled={savingCustomer} onClick={handleSaveNewCustomer}>
+                    {savingCustomer ? 'Saving…' : 'Save & Select Customer'}
+                  </button>
+                </div>
                 </div>
               </div>
             )}

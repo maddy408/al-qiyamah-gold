@@ -74,6 +74,18 @@ final class CustomerController
         Response::ok(['customer' => $row]);
     }
 
+    public static function recordPhoto(\PDO $pdo, int $customerId, string $type, string $path, ?int $billId = null, ?int $userId = null): void
+    {
+        if ($path === '' || !in_array($type, ['customer', 'jewellery'], true)) {
+            return;
+        }
+        $col = $type === 'customer' ? 'customer_photo_path' : 'jewellery_photo_path';
+        $pdo->prepare("UPDATE customers SET $col = ? WHERE id = ?")->execute([$path, $customerId]);
+        $pdo->prepare(
+            'INSERT INTO customer_photos (customer_id, bill_id, photo_type, photo_path, created_by) VALUES (?,?,?,?,?)'
+        )->execute([$customerId, $billId, $type, $path, $userId]);
+    }
+
     public static function get(int $id): void
     {
         $user = Auth::user();
@@ -84,10 +96,16 @@ final class CustomerController
         if (!$row) {
             Response::error('Customer not found', 404);
         }
+        $photoStmt = $pdo->prepare(
+            'SELECT id, bill_id, photo_type, photo_path, created_at FROM customer_photos WHERE customer_id = ? ORDER BY created_at DESC, id DESC'
+        );
+        $photoStmt->execute([$id]);
+        $photos = $photoStmt->fetchAll();
+
         if ($user['role'] !== 'admin') {
             // Manager sees full profile but only their own branch's bill history (enforced in bills list).
         }
-        Response::ok(['customer' => $row]);
+        Response::ok(['customer' => $row, 'photos' => $photos]);
     }
 
     public static function history(int $id): void
@@ -119,23 +137,28 @@ final class CustomerController
 
         $aqgNo = $data['aqg_no'] ?: self::nextAqgNo($pdo);
 
-        $photoPath = null;
-        if (!empty($_FILES['photo'])) {
-            $photoPath = Upload::store($_FILES['photo'], 'photos');
-        }
+        $photoPath = !empty($_FILES['photo']) ? Upload::store($_FILES['photo'], 'photos') : null;
+        $customerPhotoPath = !empty($_FILES['customer_photo']) ? Upload::store($_FILES['customer_photo'], 'photos') : null;
+        $jewelleryPhotoPath = !empty($_FILES['jewellery_photo']) ? Upload::store($_FILES['jewellery_photo'], 'photos') : null;
 
         $stmt = $pdo->prepare(
             'INSERT INTO customers (aqg_no, name, occupation, dob, address, mobile, email,
                 id_proof_type, id_proof_number, address_proof_type, address_proof_number,
-                photo_path, home_branch_id, created_by)
-             VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)'
+                photo_path, customer_photo_path, jewellery_photo_path, home_branch_id, created_by)
+             VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)'
         );
         $stmt->execute([
             $aqgNo, $data['name'], $data['occupation'], $data['dob'], $data['address'], $data['mobile'], $data['email'],
             $data['id_proof_type'], $data['id_proof_number'], $data['address_proof_type'], $data['address_proof_number'],
-            $photoPath, $user['branch_id'] ?? ($input['branch_id'] ?? null), $user['id'],
+            $photoPath, $customerPhotoPath, $jewelleryPhotoPath, $user['branch_id'] ?? ($input['branch_id'] ?? null), $user['id'],
         ]);
         $id = (int) $pdo->lastInsertId();
+        if ($customerPhotoPath) {
+            self::recordPhoto($pdo, $id, 'customer', $customerPhotoPath, null, $user['id']);
+        }
+        if ($jewelleryPhotoPath) {
+            self::recordPhoto($pdo, $id, 'jewellery', $jewelleryPhotoPath, null, $user['id']);
+        }
         Audit::log($user['id'], 'create', 'customer', $id, ['aqg_no' => $aqgNo]);
         Response::ok(['id' => $id, 'aqg_no' => $aqgNo]);
     }
@@ -173,10 +196,9 @@ final class CustomerController
             Response::error('A customer with this mobile number already exists (' . $dup['aqg_no'] . ')', 409);
         }
 
-        $photoPath = null;
-        if (!empty($_FILES['photo'])) {
-            $photoPath = Upload::store($_FILES['photo'], 'photos');
-        }
+        $photoPath = !empty($_FILES['photo']) ? Upload::store($_FILES['photo'], 'photos') : null;
+        $customerPhotoPath = !empty($_FILES['customer_photo']) ? Upload::store($_FILES['customer_photo'], 'photos') : null;
+        $jewelleryPhotoPath = !empty($_FILES['jewellery_photo']) ? Upload::store($_FILES['jewellery_photo'], 'photos') : null;
 
         $sql = 'UPDATE customers SET name=?, occupation=?, dob=?, address=?, mobile=?, email=?,
                 id_proof_type=?, id_proof_number=?, address_proof_type=?, address_proof_number=?';
@@ -191,8 +213,149 @@ final class CustomerController
         $sql .= ' WHERE id=?';
         $params[] = $id;
         $pdo->prepare($sql)->execute($params);
+        if ($customerPhotoPath) {
+            self::recordPhoto($pdo, $id, 'customer', $customerPhotoPath, null, $user['id']);
+        }
+        if ($jewelleryPhotoPath) {
+            self::recordPhoto($pdo, $id, 'jewellery', $jewelleryPhotoPath, null, $user['id']);
+        }
         Audit::log($user['id'], 'update', 'customer', $id, []);
         Response::ok();
+    }
+
+    public static function uploadPhotos(int $id): void
+    {
+        $user = Auth::user();
+        $pdo = Database::connection();
+        $stmt = $pdo->prepare('SELECT id FROM customers WHERE id = ? LIMIT 1');
+        $stmt->execute([$id]);
+        if (!$stmt->fetch()) {
+            Response::error('Customer not found', 404);
+        }
+
+        $uploaded = [];
+        if (!empty($_FILES['customer_photo'])) {
+            $path = Upload::store($_FILES['customer_photo'], 'photos');
+            self::recordPhoto($pdo, $id, 'customer', $path, null, $user['id']);
+            $uploaded['customer_photo_path'] = $path;
+        }
+        if (!empty($_FILES['jewellery_photo'])) {
+            $path = Upload::store($_FILES['jewellery_photo'], 'photos');
+            self::recordPhoto($pdo, $id, 'jewellery', $path, null, $user['id']);
+            $uploaded['jewellery_photo_path'] = $path;
+        }
+        if (!$uploaded) {
+            Response::error('Please select at least one photo to upload', 422);
+        }
+        Audit::log($user['id'], 'update_photos', 'customer', $id, $uploaded);
+        Response::ok($uploaded);
+    }
+
+    public static function delete(int $id): void
+    {
+        $user = Auth::user();
+        $pdo = Database::connection();
+        $stmt = $pdo->prepare('SELECT id, aqg_no, name FROM customers WHERE id = ? LIMIT 1');
+        $stmt->execute([$id]);
+        $cust = $stmt->fetch();
+        if (!$cust) {
+            Response::error('Customer not found', 404);
+        }
+
+        $billCount = (int) $pdo->prepare('SELECT COUNT(*) FROM bills WHERE customer_id = ?')->execute([$id]) ? 0 : 0;
+        $chk = $pdo->prepare('SELECT COUNT(*) FROM bills WHERE customer_id = ?');
+        $chk->execute([$id]);
+        if ((int) $chk->fetchColumn() > 0) {
+            Response::error('Cannot delete customer with existing bills', 409);
+        }
+
+        $pdo->prepare('DELETE FROM customer_photos WHERE customer_id = ?')->execute([$id]);
+        $pdo->prepare('DELETE FROM customers WHERE id = ?')->execute([$id]);
+        Audit::log($user['id'], 'delete', 'customer', $id, ['aqg_no' => $cust['aqg_no'], 'name' => $cust['name']]);
+        Response::ok();
+    }
+
+    public static function exportCsv(): void
+    {
+        Auth::user();
+        $pdo = Database::connection();
+        $rows = $pdo->query(
+            'SELECT aqg_no, name, mobile, email, occupation, dob, address,
+                    id_proof_type, id_proof_number, address_proof_type, address_proof_number, created_at
+             FROM customers ORDER BY created_at DESC'
+        )->fetchAll();
+
+        header('Content-Type: text/csv; charset=utf-8');
+        header('Content-Disposition: attachment; filename="customers_' . date('Y-m-d') . '.csv"');
+        $out = fopen('php://output', 'w');
+        fputcsv($out, [
+            'AQG No', 'Name', 'Mobile', 'Email', 'Occupation', 'DOB', 'Address',
+            'ID Proof Type', 'ID Proof Number', 'Address Proof Type', 'Address Proof Number', 'Created At',
+        ]);
+        foreach ($rows as $r) {
+            fputcsv($out, [
+                $r['aqg_no'], $r['name'], $r['mobile'], $r['email'], $r['occupation'], $r['dob'], $r['address'],
+                $r['id_proof_type'], $r['id_proof_number'], $r['address_proof_type'], $r['address_proof_number'], $r['created_at'],
+            ]);
+        }
+        fclose($out);
+        exit;
+    }
+
+    public static function importCsv(array $input): void
+    {
+        $user = Auth::user();
+        $pdo = Database::connection();
+        $rows = $input['rows'] ?? [];
+        if (!is_array($rows) || !$rows) {
+            Response::error('No customer rows provided for import', 422);
+        }
+
+        $created = 0;
+        $skipped = 0;
+        $errors = [];
+
+        foreach ($rows as $idx => $r) {
+            $rowNum = $idx + 1;
+            $name = Security::sanitizeString($r['name'] ?? '');
+            $mobile = preg_replace('/\D+/', '', (string) ($r['mobile'] ?? ''));
+            if ($name === '' || !preg_match('/^[0-9]{10}$/', $mobile)) {
+                $errors[] = "Row $rowNum: Name and valid 10-digit mobile are required";
+                continue;
+            }
+            $dupStmt = $pdo->prepare('SELECT id FROM customers WHERE mobile = ? LIMIT 1');
+            $dupStmt->execute([$mobile]);
+            if ($dupStmt->fetch()) {
+                $skipped++;
+                continue;
+            }
+
+            $aqgNo = self::nextAqgNo($pdo);
+            $pdo->prepare(
+                'INSERT INTO customers (aqg_no, name, occupation, dob, address, mobile, email,
+                    id_proof_type, id_proof_number, address_proof_type, address_proof_number,
+                    home_branch_id, created_by)
+                 VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)'
+            )->execute([
+                $aqgNo,
+                $name,
+                Security::sanitizeString($r['occupation'] ?? '') ?: null,
+                !empty($r['dob']) ? $r['dob'] : null,
+                Security::sanitizeString($r['address'] ?? '') ?: null,
+                $mobile,
+                Security::sanitizeString($r['email'] ?? '') ?: null,
+                Security::sanitizeString($r['id_proof_type'] ?? '') ?: null,
+                Security::sanitizeString($r['id_proof_number'] ?? '') ?: null,
+                Security::sanitizeString($r['address_proof_type'] ?? '') ?: null,
+                Security::sanitizeString($r['address_proof_number'] ?? '') ?: null,
+                $user['branch_id'] ?? null,
+                $user['id'],
+            ]);
+            $created++;
+        }
+
+        Audit::log($user['id'], 'import', 'customer', 0, ['created' => $created, 'skipped' => $skipped]);
+        Response::ok(['created' => $created, 'skipped' => $skipped, 'errors' => $errors]);
     }
 
     private static function validate(array $input, bool $partial = false): array

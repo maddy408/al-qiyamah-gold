@@ -13,6 +13,7 @@ import {
 } from 'recharts'
 import dayjs from 'dayjs'
 import { api, ApiError } from '../../api/client'
+import { exportToExcel } from '../../utils/excel'
 import { getOfflineReports } from '../../offline/cache'
 import { useBranchFilter } from '../../context/BranchFilterContext'
 import { formatINR, formatWeight, formatDate } from '../../utils/format'
@@ -287,9 +288,28 @@ export default function Reports() {
     setActivePreset(key)
   }
 
-  function exportCsv() {
-    const qs = `from=${from}&to=${to}${branchId ? `&branch_id=${branchId}` : ''}`
-    api.downloadCsv(`/reports/export.csv?${qs}`, `bills_${from}_to_${to}.csv`)
+  async function exportCsv() {
+    try {
+      const qs = new URLSearchParams({ from, to, per_page: '10000' })
+      if (branchId) qs.set('branch_id', branchId)
+      const res = await api.get(`/bills?${qs.toString()}`)
+      const rows = (res.bills || []).map((b) => ({
+        'Bill No': b.bill_no,
+        Date: b.bill_date,
+        Branch: b.branch_name || '',
+        Customer: b.customer_name || '',
+        Mobile: b.customer_mobile || '',
+        'Gross Wt (g)': b.total_gross_weight,
+        'Stone Wt (g)': b.total_stone_weight,
+        'Net Wt (g)': b.total_net_weight,
+        'Calculated Total': b.calculated_total,
+        'Final Amount': b.final_amount,
+        Status: b.status,
+      }))
+      exportToExcel(rows, `bills_${from}_to_${to}.xlsx`, 'Bills')
+    } catch (err) {
+      alert(err.message || 'Export failed')
+    }
   }
 
   const monthlySeries = useMemo(() => buildTwelveMonthSeries(monthlyRaw), [monthlyRaw])
@@ -329,6 +349,30 @@ export default function Reports() {
 
   const cancelledList = cancelledEdited?.cancelled ?? []
   const editedList = cancelledEdited?.edited ?? []
+
+  const [custQuery, setCustQuery] = useState('')
+  const [custBills, setCustBills] = useState([])
+  const [custTotals, setCustTotals] = useState(null)
+  const [custLoading, setCustLoading] = useState(false)
+
+  const searchCustomerBills = async (e) => {
+    if (e) e.preventDefault()
+    setCustLoading(true)
+    try {
+      const qs = new URLSearchParams()
+      if (custQuery.trim()) qs.set('q', custQuery.trim())
+      if (from) qs.set('from', from)
+      if (to) qs.set('to', to)
+      if (branchId) qs.set('branch_id', branchId)
+      const res = await api.get(`/reports/customer-bills?${qs.toString()}`)
+      setCustBills(res.bills || [])
+      setCustTotals(res.totals || null)
+    } catch {
+      setCustBills([])
+    } finally {
+      setCustLoading(false)
+    }
+  }
 
   return (
     <div className="w-full space-y-4">
@@ -778,6 +822,60 @@ export default function Reports() {
               </table>
             )}
           </div>
+        </div>
+      </div>
+
+      <div className="card overflow-hidden">
+        <SectionHeader
+          title="Customer-wise Bills"
+          subtitle="Search bills by customer name, 10-digit mobile, or AQG number"
+          badge={custTotals ? `${custTotals.count} bills · ${formatINR(custTotals.total_amount)}` : undefined}
+        />
+        <div className="space-y-4 p-4">
+          <form onSubmit={searchCustomerBills} className="flex flex-wrap items-center gap-2">
+            <input
+              className="input max-w-sm"
+              placeholder="Enter customer name, mobile, or AQG no…"
+              value={custQuery}
+              onChange={(e) => setCustQuery(e.target.value)}
+            />
+            <button type="submit" className="btn-primary" disabled={custLoading}>
+              {custLoading ? 'Searching…' : 'Search Customer Bills'}
+            </button>
+          </form>
+
+          {custBills.length > 0 ? (
+            <div className="overflow-x-auto">
+              <table className="table-base">
+                <thead>
+                  <tr>
+                    <th>Bill No</th>
+                    <th>Date</th>
+                    <th>Customer</th>
+                    <th>Mobile</th>
+                    <th className="!text-right">Net Wt (g)</th>
+                    <th className="!text-right">Amount</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {custBills.map((b) => (
+                    <tr key={b.id} className="hover:bg-[#FFF8FB]">
+                      <td className="font-mono text-xs font-semibold text-brand-magenta">{b.bill_no}</td>
+                      <td className="whitespace-nowrap">{formatDate(b.bill_date)}</td>
+                      <td>{b.customer_name} <span className="font-mono text-xs text-gray-400">({b.aqg_no})</span></td>
+                      <td>{b.customer_mobile}</td>
+                      <td className="text-right tabular-nums">{Number(b.total_net_weight || 0).toFixed(3)}</td>
+                      <td className="text-right font-semibold tabular-nums">{formatINR(b.final_amount)}</td>
+                      <td><a href={`/bills/${b.id}`} className="text-brand-magenta hover:underline">View</a></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <EmptyState message={custTotals ? 'No bills found for this customer in the selected range' : 'Enter a customer name or mobile and click Search Customer Bills'} />
+          )}
         </div>
       </div>
     </div>

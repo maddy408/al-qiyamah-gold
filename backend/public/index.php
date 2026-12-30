@@ -54,7 +54,7 @@ if (str_contains($contentType, 'application/json')) {
 }
 
 // ---- Resolve path relative to this script's directory (works in a subfolder on cPanel too) ----
-$basePath = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'])), '/');
+$basePath = PHP_SAPI === 'cli-server' ? '' : rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'])), '/');
 $uri = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
 $path = substr($uri, strlen($basePath));
 $path = '/' . trim($path, '/');
@@ -74,18 +74,24 @@ $routes = [
     ['PUT', '#^/api/users/(\d+)$#', fn($id) => UserController::update((int) $id, $input)],
 
     ['GET', '#^/api/customers$#', fn() => CustomerController::list()],
+    ['GET', '#^/api/customers/export\.csv$#', fn() => CustomerController::exportCsv()],
+    ['POST', '#^/api/customers/import$#', fn() => CustomerController::importCsv($input)],
     ['GET', '#^/api/customers/lookup/([0-9]{10})$#', fn($mobile) => CustomerController::findByMobile($mobile)],
     ['GET', '#^/api/customers/(\d+)/history$#', fn($id) => CustomerController::history((int) $id)],
+    ['POST', '#^/api/customers/(\d+)/photos$#', fn($id) => CustomerController::uploadPhotos((int) $id)],
     ['GET', '#^/api/customers/(\d+)$#', fn($id) => CustomerController::get((int) $id)],
     ['POST', '#^/api/customers$#', fn() => CustomerController::create($input)],
     ['PUT', '#^/api/customers/(\d+)$#', fn($id) => CustomerController::update((int) $id, $input)],
+    ['DELETE', '#^/api/customers/(\d+)$#', fn($id) => CustomerController::delete((int) $id)],
 
     ['POST', '#^/api/bills$#', fn() => BillController::create($input)],
     ['GET', '#^/api/bills$#', fn() => BillController::list()],
     ['GET', '#^/api/bills/([a-zA-Z0-9-]+)$#', fn($id) => BillController::get($id)],
+    ['PUT', '#^/api/bills/(\d+)$#', fn($id) => BillController::update((int) $id, $input)],
     ['PUT', '#^/api/bills/(\d+)/amount$#', fn($id) => BillController::updateAmount((int) $id, $input)],
     ['POST', '#^/api/bills/(\d+)/photos$#', fn($id) => BillController::updatePhotos((int) $id, $input)],
     ['POST', '#^/api/bills/(\d+)/cancel$#', fn($id) => BillController::cancel((int) $id, $input)],
+    ['DELETE', '#^/api/bills/(\d+)$#', fn($id) => BillController::delete((int) $id)],
 
     ['POST', '#^/api/sync/push$#', fn() => SyncController::push($input)],
     ['GET', '#^/api/sync/pull$#', fn() => SyncController::pull()],
@@ -95,6 +101,7 @@ $routes = [
     ['GET', '#^/api/reports/monthly$#', fn() => ReportController::monthly()],
     ['GET', '#^/api/reports/branch-comparison$#', fn() => ReportController::branchComparison()],
     ['GET', '#^/api/reports/cancelled-edited$#', fn() => ReportController::cancelledAndEdited()],
+    ['GET', '#^/api/reports/customer-bills$#', fn() => ReportController::customerBills()],
     ['GET', '#^/api/reports/export\.csv$#', fn() => ReportController::exportCsv()],
 
     ['GET', '#^/api/settings$#', fn() => SettingsController::list()],

@@ -238,6 +238,14 @@ final class BillController
                 $offlineCreatedAt,
             ]);
             $billId = (int) $pdo->lastInsertId();
+            if ($customerId) {
+                if ($customerPhotoPath) {
+                    CustomerController::recordPhoto($pdo, (int) $customerId, 'customer', $customerPhotoPath, $billId, $user['id']);
+                }
+                if ($jewelleryPhotoPath) {
+                    CustomerController::recordPhoto($pdo, (int) $customerId, 'jewellery', $jewelleryPhotoPath, $billId, $user['id']);
+                }
+            }
 
             $itemStmt = $pdo->prepare(
                 'INSERT INTO bill_items (bill_id, sort_order, description, purity, hallmark, gross_weight, stone_weight, net_weight, rate_per_gram, amount)
@@ -417,11 +425,126 @@ final class BillController
         $pdo->prepare('UPDATE bills SET customer_photo_path = ?, jewellery_photo_path = ? WHERE id = ?')
             ->execute([$customerPhotoPath, $jewelleryPhotoPath, $id]);
 
+        if (!empty($bill['customer_id'])) {
+            if ($customerPhotoPath && $customerPhotoPath !== ($bill['customer_photo_path'] ?? null)) {
+                CustomerController::recordPhoto($pdo, (int) $bill['customer_id'], 'customer', $customerPhotoPath, $id, $user['id']);
+            }
+            if ($jewelleryPhotoPath && $jewelleryPhotoPath !== ($bill['jewellery_photo_path'] ?? null)) {
+                CustomerController::recordPhoto($pdo, (int) $bill['customer_id'], 'jewellery', $jewelleryPhotoPath, $id, $user['id']);
+            }
+        }
+
         Audit::log($user['id'], 'update_photos', 'bill', $id, []);
         Response::ok([
             'customer_photo_path' => $customerPhotoPath,
             'jewellery_photo_path' => $jewelleryPhotoPath,
         ]);
+    }
+
+    public static function update(int $id, array $input): void
+    {
+        $user = Auth::user();
+        $pdo = Database::connection();
+
+        $stmt = $pdo->prepare('SELECT * FROM bills WHERE id = ? LIMIT 1');
+        $stmt->execute([$id]);
+        $bill = $stmt->fetch();
+        if (!$bill) {
+            Response::error('Bill not found', 404);
+        }
+
+        $items = $input['items'] ?? [];
+        if (!is_array($items) || !$items) {
+            Response::error('At least one gold item is required', 422);
+        }
+
+        $totals = self::computeTotals($items);
+        if (isset($input['final_amount']) && $input['final_amount'] !== '') {
+            if (!is_numeric($input['final_amount'])) {
+                Response::error('final_amount must be a valid number', 422);
+            }
+            $rawFinal = (float) $input['final_amount'];
+            if (!is_finite($rawFinal) || $rawFinal < 0) {
+                Response::error('final_amount cannot be negative', 422);
+            }
+            $finalAmount = round($rawFinal, 2);
+        } else {
+            $finalAmount = $totals['calc_total'];
+        }
+        $amountEdited = abs($finalAmount - $totals['calc_total']) > 0.004 ? 1 : 0;
+
+        $pdo->beginTransaction();
+        try {
+            $pdo->prepare(
+                'UPDATE bills SET
+                    customer_name = ?, customer_occupation = ?, customer_dob = ?,
+                    customer_address = ?, customer_mobile = ?, customer_email = ?,
+                    id_proof_type = ?, id_proof_number = ?,
+                    address_proof_type = ?, address_proof_number = ?,
+                    nominee_name = ?, nominee_relation = ?, nominee_phone = ?, nominee_address = ?,
+                    total_gross_weight = ?, total_stone_weight = ?, total_net_weight = ?,
+                    calculated_total = ?, final_amount = ?, amount_edited = ?,
+                    edited_by = ?, edited_at = ?, amount_in_words = ?
+                 WHERE id = ?'
+            )->execute([
+                Security::sanitizeString($input['customer_name'] ?? $bill['customer_name']),
+                Security::sanitizeString($input['customer_occupation'] ?? '') ?: null,
+                !empty($input['customer_dob']) ? $input['customer_dob'] : null,
+                Security::sanitizeString($input['customer_address'] ?? '') ?: null,
+                Security::sanitizeString($input['customer_mobile'] ?? $bill['customer_mobile']),
+                Security::sanitizeString($input['customer_email'] ?? '') ?: null,
+                Security::sanitizeString($input['id_proof_type'] ?? '') ?: null,
+                Security::sanitizeString($input['id_proof_number'] ?? '') ?: null,
+                Security::sanitizeString($input['address_proof_type'] ?? '') ?: null,
+                Security::sanitizeString($input['address_proof_number'] ?? '') ?: null,
+                Security::sanitizeString($input['nominee_name'] ?? '') ?: null,
+                Security::sanitizeString($input['nominee_relation'] ?? '') ?: null,
+                Security::sanitizeString($input['nominee_phone'] ?? '') ?: null,
+                Security::sanitizeString($input['nominee_address'] ?? '') ?: null,
+                $totals['gross_total'], $totals['stone_total'], $totals['net_total'],
+                $totals['calc_total'], $finalAmount, $amountEdited,
+                $amountEdited ? $user['id'] : null, $amountEdited ? date('Y-m-d H:i:s') : null,
+                IndianNumber::toWords($finalAmount),
+                $id,
+            ]);
+
+            $pdo->prepare('DELETE FROM bill_items WHERE bill_id = ?')->execute([$id]);
+            $itemStmt = $pdo->prepare(
+                'INSERT INTO bill_items (bill_id, sort_order, description, purity, hallmark, gross_weight, stone_weight, net_weight, rate_per_gram, amount)
+                 VALUES (?,?,?,?,?,?,?,?,?,?)'
+            );
+            foreach ($totals['items'] as $idx => $it) {
+                $itemStmt->execute([
+                    $id, $idx, $it['description'], $it['purity'], $it['hallmark'],
+                    $it['gross_weight'], $it['stone_weight'], $it['net_weight'], $it['rate_per_gram'], $it['amount'],
+                ]);
+            }
+
+            $pdo->commit();
+        } catch (\Throwable $e) {
+            $pdo->rollBack();
+            throw $e;
+        }
+
+        Audit::log($user['id'], 'update', 'bill', $id, ['final_amount' => $finalAmount]);
+        Response::ok(['id' => $id]);
+    }
+
+    public static function delete(int $id): void
+    {
+        $user = Auth::user();
+        $pdo = Database::connection();
+        $stmt = $pdo->prepare('SELECT id, bill_no FROM bills WHERE id = ? LIMIT 1');
+        $stmt->execute([$id]);
+        $bill = $stmt->fetch();
+        if (!$bill) {
+            Response::error('Bill not found', 404);
+        }
+        $pdo->prepare('DELETE FROM bill_items WHERE bill_id = ?')->execute([$id]);
+        $pdo->prepare('DELETE FROM customer_photos WHERE bill_id = ?')->execute([$id]);
+        $pdo->prepare('DELETE FROM bills WHERE id = ?')->execute([$id]);
+        Audit::log($user['id'], 'delete', 'bill', $id, ['bill_no' => $bill['bill_no']]);
+        Response::ok();
     }
 
     public static function cancel(int $id, array $input): void

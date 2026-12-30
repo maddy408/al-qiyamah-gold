@@ -18,6 +18,8 @@ export default function CustomerForm() {
   const { settings } = useSettings()
   const [form, setForm] = useState(empty)
   const [photo, setPhoto] = useState(null)
+  const [customerPhoto, setCustomerPhoto] = useState(null)
+  const [jewelleryPhoto, setJewelleryPhoto] = useState(null)
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
 
@@ -84,9 +86,15 @@ export default function CustomerForm() {
 
       if (isEdit) {
         // PHP doesn't populate $_POST/$_FILES for multipart PUT bodies, so edits
-        // (no photo re-upload yet) go as plain JSON over PUT.
+        // go as plain JSON over PUT, followed by photo upload if any new photos were chosen.
         try {
           await api.put(`/customers/${id}`, form)
+          if (customerPhoto || jewelleryPhoto) {
+            const pfd = new FormData()
+            if (customerPhoto) pfd.append('customer_photo', customerPhoto)
+            if (jewelleryPhoto) pfd.append('jewellery_photo', jewelleryPhoto)
+            await api.postForm(`/customers/${id}/photos`, pfd)
+          }
         } catch (err) {
           if (err instanceof ApiError && err.status === 0) {
             await queueOfflineCustomerUpdate(id, form)
@@ -100,6 +108,8 @@ export default function CustomerForm() {
           const fd = new FormData()
           Object.entries(form).forEach(([k, v]) => fd.append(k, v ?? ''))
           if (photo) fd.append('photo', photo)
+          if (customerPhoto) fd.append('customer_photo', customerPhoto)
+          if (jewelleryPhoto) fd.append('jewellery_photo', jewelleryPhoto)
           const res = await api.postForm('/customers', fd)
           navigate(`/customers/${res.id}`)
         } catch (err) {
@@ -173,9 +183,17 @@ export default function CustomerForm() {
             <label className="label">Address Proof Number</label>
             <input className="input" value={form.address_proof_number} onChange={(e) => set('address_proof_number', e.target.value)} />
           </div>
+          <div>
+            <label className="label">Customer Photo</label>
+            <input type="file" accept="image/*" onChange={(e) => setCustomerPhoto(e.target.files[0])} />
+          </div>
+          <div>
+            <label className="label">Jewellery Photo</label>
+            <input type="file" accept="image/*" onChange={(e) => setJewelleryPhoto(e.target.files[0])} />
+          </div>
           {!isEdit && (
             <div className="col-span-2">
-              <label className="label">Photo</label>
+              <label className="label">ID Proof / Other Photo</label>
               <input type="file" accept="image/*" onChange={(e) => setPhoto(e.target.files[0])} />
             </div>
           )}
