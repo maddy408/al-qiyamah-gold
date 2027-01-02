@@ -90,6 +90,49 @@ export default function BillForm() {
   const [savedResult, setSavedResult] = useState(null)
 
   useEffect(() => {
+    if (isEdit) return
+    try {
+      const raw = localStorage.getItem('aqg_bill_draft')
+      if (!raw) return
+      const d = JSON.parse(raw)
+      if (d.billDate) setBillDate(d.billDate)
+      if (d.customerId) setCustomerId(d.customerId)
+      if (d.customer) setCustomer(d.customer)
+      if (d.nominee) setNominee(d.nominee)
+      if (Array.isArray(d.items) && d.items.length > 0) setItems(d.items)
+      if (d.finalAmountOverride !== undefined) setFinalAmountOverride(d.finalAmountOverride)
+    } catch {
+      /* ignore */
+    }
+  }, [isEdit])
+
+  useEffect(() => {
+    if (isEdit) return
+    try {
+      localStorage.setItem(
+        'aqg_bill_draft',
+        JSON.stringify({ billDate, customerId, customer, nominee, items, finalAmountOverride })
+      )
+    } catch {
+      /* ignore */
+    }
+  }, [isEdit, billDate, customerId, customer, nominee, items, finalAmountOverride])
+
+  const handleClearForm = () => {
+    localStorage.removeItem('aqg_bill_draft')
+    setBillDate(new Date().toISOString().slice(0, 10))
+    setCustomerId(null)
+    setCustomer(EMPTY_CUSTOMER)
+    setNominee({ name: '', relation: '', phone: '', address: '' })
+    setItems([newItem()])
+    setFinalAmountOverride('')
+    setCustomerPhoto(null)
+    setJewelleryPhoto(null)
+    setPhoto(null)
+    setError('')
+  }
+
+  useEffect(() => {
     if (!isEdit) return
     api
       .get(`/bills/${editBillId}`)
@@ -118,17 +161,26 @@ export default function BillForm() {
         })
         if (Array.isArray(b.items) && b.items.length > 0) {
           setItems(
-            b.items.map((it) => ({
+            b.items.map((it) => {
+              // Keep an item amount that was typed by hand when the bill was made.
+              const auto = round(round(Number(it.gross_weight) - Number(it.stone_weight), 3) * Number(it.rate_per_gram), 2)
+              const typed = it.amount != null && Math.abs(Number(it.amount) - auto) > 0.004
+              return {
               description: it.description || '',
               purity: it.purity || '22K',
               hallmark: Boolean(Number(it.hallmark)),
               gross_weight: String(it.gross_weight ?? ''),
               stone_weight: String(it.stone_weight ?? '0'),
               rate_per_gram: String(it.rate_per_gram ?? ''),
-            }))
+              amount: typed ? String(it.amount) : '',
+              amountOverridden: typed,
+              }
+            })
           )
         }
-        setFinalAmountOverride(b.final_amount != null ? String(b.final_amount) : '')
+        // The final amount follows the items unless someone typed a different amount.
+        const typedFinal = b.final_amount != null && Math.abs(Number(b.final_amount) - Number(b.calculated_total)) > 0.004
+        setFinalAmountOverride(typedFinal ? String(b.final_amount) : '')
       })
       .catch((err) => setError(err.message || 'Could not load bill for editing'))
   }, [isEdit, editBillId])
@@ -296,23 +348,12 @@ export default function BillForm() {
         const gross = Number(r.gross_weight) || 0
         const stone = Number(r.stone_weight) || 0
         const rate = Number(r.rate_per_gram) || 0
-        const net = Math.max(0, round(gross - stone, 3))
-        const autoAmount = round(net * rate, 2)
-        let amount = autoAmount
-        let amountInvalid = false
-        let displayAmount = r.gross_weight !== '' || r.rate_per_gram !== '' ? String(autoAmount) : ''
-
-        if (r.amountOverridden) {
-          displayAmount = r.amount
-          const trimmed = String(r.amount ?? '').trim()
-          const parsed = trimmed === '' ? NaN : Number(trimmed)
-          if (trimmed === '' || !Number.isFinite(parsed) || parsed < 0) {
-            amountInvalid = true
-            amount = 0
-          } else {
-            amount = round(parsed, 2)
-          }
-        }
+        const net = r.net_weight !== undefined && r.net_weight !== '' ? (Number(r.net_weight) || 0) : Math.max(0, round(gross - stone, 3))
+        const trimmed = String(r.amount ?? '').trim()
+        const parsed = trimmed === '' ? 0 : Number(trimmed)
+        const amountInvalid = trimmed !== '' && (!Number.isFinite(parsed) || parsed < 0)
+        const amount = amountInvalid ? 0 : round(parsed, 2)
+        const displayAmount = r.amount ?? ''
 
         return {
           ...r,
@@ -320,7 +361,7 @@ export default function BillForm() {
           stone,
           net,
           rate,
-          autoAmount,
+          autoAmount: amount,
           amount,
           displayAmount,
           amountInvalid,
@@ -390,10 +431,10 @@ export default function BillForm() {
           customer_address: customer.address,
           customer_email: customer.email,
         })
-        if (customerPhoto || jewelleryPhoto) {
+        if (customerPhoto?.file || jewelleryPhoto?.file) {
           const pfd = new FormData()
-          if (customerPhoto) pfd.append('customer_photo', customerPhoto)
-          if (jewelleryPhoto) pfd.append('jewellery_photo', jewelleryPhoto)
+          if (customerPhoto?.file) pfd.append('customer_photo', customerPhoto.file)
+          if (jewelleryPhoto?.file) pfd.append('jewellery_photo', jewelleryPhoto.file)
           await api.postForm(`/bills/${editBillId}/photos`, pfd)
         }
         navigate(`/bills/${editBillId}`)
@@ -453,6 +494,9 @@ export default function BillForm() {
           </div>
 
           <div className="flex items-center gap-2.5">
+            {!isEdit && (
+              <button type="button" className="btn-outline" onClick={handleClearForm}>Clear Form</button>
+            )}
             <button type="button" className="btn-outline" onClick={() => navigate(-1)}>Cancel</button>
             <button className="btn-primary px-6" disabled={saving}>{saving ? 'Saving…' : 'Save Bill'}</button>
           </div>
@@ -685,12 +729,11 @@ export default function BillForm() {
           <SectionHeader title="Items (நகைகளின் விபரம்)" />
           <div className="p-4 sm:p-5">
             {/* Desktop table — fits full width without horizontal scrolling */}
-            <div className="hidden md:block" data-testid="items-desktop-table">
+            <div className="hidden xl:block" data-testid="items-desktop-table">
               <table className="w-full table-fixed border-collapse text-[13px]">
                 <thead>
                   <tr className="bg-[#FDF0F6] text-left text-[12px] font-semibold text-[#374151]">
-                    <th className="w-[22%] rounded-l-lg px-2 py-2">Description</th>
-                    <th className="w-[82px] px-1.5 py-2">Purity</th>
+                    <th className="w-[26%] rounded-l-lg px-2 py-2">Description</th>
                     <th className="w-[62px] px-1 py-2 text-center">Hallmark</th>
                     <th className="w-[90px] px-1.5 py-2">Gross (g)</th>
                     <th className="w-[90px] px-1.5 py-2">Stone (g)</th>
@@ -710,11 +753,6 @@ export default function BillForm() {
                           onChange={(e) => updateItem(idx, 'description', e.target.value)}
                           placeholder="e.g. Chain"
                         />
-                      </td>
-                      <td className="px-1.5 py-2">
-                        <select className="input !px-2 !py-1.5 !text-[13px]" value={row.purity} onChange={(e) => updateItem(idx, 'purity', e.target.value)}>
-                          {PURITIES.map((p) => <option key={p} value={p}>{p}</option>)}
-                        </select>
                       </td>
                       <td className="px-1 py-3.5 text-center">
                         <input
@@ -807,7 +845,7 @@ export default function BillForm() {
             </div>
 
             {/* Mobile responsive cards — no horizontal scrolling */}
-            <div className="space-y-3 md:hidden" data-testid="items-mobile-cards">
+            <div className="space-y-3 xl:hidden" data-testid="items-mobile-cards">
               {computedItems.map((row, idx) => (
                 <div key={idx} className="rounded-xl border border-[#F2D3E2] bg-[#FFF8FB] p-3.5 space-y-3">
                   <div className="flex items-center justify-between gap-2">
@@ -827,7 +865,7 @@ export default function BillForm() {
                       placeholder="e.g. Chain"
                     />
                   </div>
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
                     <div>
                       <label className="label !text-xs">Purity</label>
                       <select className="input !py-1.5 text-sm" value={row.purity} onChange={(e) => updateItem(idx, 'purity', e.target.value)}>

@@ -209,6 +209,16 @@ final class BillController
                 ? Upload::store($_FILES['jewellery_photo'], 'bill_jewellery')
                 : (!empty($input['jewellery_photo_data']) ? Upload::storeDataUrl((string) $input['jewellery_photo_data'], 'bill_jewellery') : null);
 
+            if ($customerId && (!$photoPath || !$customerPhotoPath || !$jewelleryPhotoPath)) {
+                $cStmt = $pdo->prepare('SELECT photo_path, customer_photo_path, jewellery_photo_path FROM customers WHERE id = ? LIMIT 1');
+                $cStmt->execute([$customerId]);
+                if ($custRow = $cStmt->fetch()) {
+                    $photoPath = $photoPath ?: ($custRow['photo_path'] ?? null);
+                    $customerPhotoPath = $customerPhotoPath ?: ($custRow['customer_photo_path'] ?? null);
+                    $jewelleryPhotoPath = $jewelleryPhotoPath ?: ($custRow['jewellery_photo_path'] ?? null);
+                }
+            }
+
             $stmt = $pdo->prepare(
                 'INSERT INTO bills (uuid, bill_no, branch_id, customer_id, bill_date,
                     id_proof_type, id_proof_number, address_proof_type, address_proof_number,

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { api, ApiError } from '../../api/client'
 import { updateBillPhotos } from '../../api/bills'
@@ -12,10 +12,51 @@ import BillPhotoImg from '../../components/BillPhotoImg'
 import PhotoUploadCard from '../../components/PhotoUploadCard'
 
 const TEMPLATES = {
-  A4: { label: 'A4 (2-Page Form)', pageSize: 'A4 landscape', widthClass: 'max-w-[297mm]', fontClass: 'text-sm' },
+  A4: { label: 'A4 (3-Page Form)', pageSize: 'A4 landscape', widthClass: 'max-w-[297mm]', fontClass: 'text-sm' },
   A5: { label: 'A5', pageSize: 'A5', widthClass: 'max-w-[148mm]', fontClass: 'text-xs' },
   THERMAL_80: { label: 'Thermal 80mm', pageSize: '80mm auto', widthClass: 'max-w-[80mm]', fontClass: 'text-[10px]' },
   THERMAL_58: { label: 'Thermal 58mm', pageSize: '58mm auto', widthClass: 'max-w-[58mm]', fontClass: 'text-[9px]' },
+}
+
+const A4_WIDTH_PX = (297 * 96) / 25.4
+
+// On screens narrower than the A4 form, shrinks it on screen so the whole page shows.
+// "Enlarge" brings back full size with sideways scrolling. Printing is not affected.
+function A4Preview({ children }) {
+  const box = useRef(null)
+  const [width, setWidth] = useState(0)
+  const [full, setFull] = useState(false)
+
+  useEffect(() => {
+    const el = box.current
+    if (!el) return undefined
+    const measure = () => setWidth(el.clientWidth)
+    measure()
+    const ro = new ResizeObserver(measure)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+
+  const small = width > 0 && width < A4_WIDTH_PX && window.innerWidth < 1024
+  const fit = small && !full ? Math.min(1, width / (A4_WIDTH_PX + 1)) : 1
+
+  return (
+    <>
+      {small && (
+        <button type="button" className="btn-outline no-print" onClick={() => setFull((v) => !v)}>
+          {full ? 'Fit to screen' : '🔍 Enlarge bill'}
+        </button>
+      )}
+      <div
+        ref={box}
+        id="invoice-print-area"
+        className="bill-fit overflow-x-auto pb-4 print:overflow-visible print:pb-0"
+        style={{ '--bill-fit': fit }}
+      >
+        {children}
+      </div>
+    </>
+  )
 }
 
 function AmountEditModal({ bill, onClose, onSaved }) {
@@ -35,7 +76,7 @@ function AmountEditModal({ bill, onClose, onSaved }) {
     }
   }
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 no-print">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 no-print">
       <div className="w-full max-w-sm rounded-lg bg-white p-6 shadow-xl">
         <h3 className="mb-3 font-semibold">Edit Final Amount</h3>
         <input type="number" className="input" value={value} onChange={(e) => setValue(e.target.value)} />
@@ -66,7 +107,7 @@ function CancelModal({ bill, onClose, onSaved }) {
     }
   }
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 no-print">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 no-print">
       <div className="w-full max-w-sm rounded-lg bg-white p-6 shadow-xl">
         <h3 className="mb-3 font-semibold text-red-600">Cancel Bill</h3>
         <textarea className="input" rows={3} placeholder="Reason for cancellation" value={reason} onChange={(e) => setReason(e.target.value)} />
@@ -291,8 +332,8 @@ export default function BillView() {
     <div className="space-y-4">
       <div className="no-print flex flex-wrap items-center justify-between gap-3">
         <button className="btn-outline" onClick={() => navigate('/bills')}>← Back</button>
-        <div className="flex items-center gap-2">
-          <select className="input !py-1.5 !w-auto" value={template} onChange={(e) => setTemplate(e.target.value)}>
+        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
+          <select aria-label="Bill size" className="input !py-1.5 sm:!w-auto" value={template} onChange={(e) => setTemplate(e.target.value)}>
             {Object.entries(TEMPLATES).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
           </select>
           <button className="btn-outline" onClick={() => window.print()}>🖨 Print</button>
@@ -321,9 +362,9 @@ export default function BillView() {
       )}
 
       {template === 'A4' ? (
-        <div id="invoice-print-area" className="overflow-x-auto pb-4 print:overflow-visible print:pb-0">
+        <A4Preview>
           <OfficialPurchaseForm bill={bill} settings={settings} />
-        </div>
+        </A4Preview>
       ) : (
       <div className={`mx-auto card ${tpl.widthClass} ${tpl.fontClass} p-6 text-brand-magenta print:border-0 print:shadow-none`} id="invoice-print-area">
         <div className="print-avoid-break mb-3 text-center">

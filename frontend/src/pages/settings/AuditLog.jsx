@@ -12,7 +12,7 @@ export default function AuditLog({ embedded = false }) {
 
   const table = (
     <div className="overflow-x-auto">
-      <table className="table-base">
+      <table className="table-base table-cards">
         <thead>
           <tr>
             <th>When</th>
@@ -25,11 +25,11 @@ export default function AuditLog({ embedded = false }) {
         <tbody>
           {rows.map((r) => (
             <tr key={r.id} className="hover:bg-[#FFF9FC]">
-              <td className="whitespace-nowrap text-[#4B5563]">{formatDate(r.created_at)}</td>
-              <td className="font-medium text-[#111827]">{r.user_name || '—'}</td>
-              <td>{r.action}</td>
-              <td>{r.entity_type} #{r.entity_id}</td>
-              <td className="max-w-md truncate font-mono text-xs text-[#6B7280]">{r.details}</td>
+              <td data-label="When" className="whitespace-nowrap text-[#4B5563]">{formatDate(r.created_at)}</td>
+              <td data-label="User" className="font-medium text-[#111827]">{r.user_name || '—'}</td>
+              <td data-label="Action">{r.action}</td>
+              <td data-label="Entity"><span>{r.entity_type} #{r.entity_id}</span></td>
+              <td data-label="Details" className="max-w-md truncate font-mono text-xs text-[#6B7280] max-lg:whitespace-normal">{r.details}</td>
             </tr>
           ))}
         </tbody>
@@ -49,7 +49,7 @@ export default function AuditLog({ embedded = false }) {
           ← Back to Settings
         </Link>
       </div>
-      <div className="rounded-2xl border border-[#F5DCE8] bg-white p-6">
+      <div className="rounded-2xl border border-[#F5DCE8] bg-white p-4 sm:p-6">
         {table}
       </div>
     </div>

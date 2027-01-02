@@ -1,4 +1,5 @@
-import { NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { BranchFilterProvider, useBranchFilter } from '../context/BranchFilterContext'
 import SyncStatusBadge from '../components/SyncStatusBadge'
@@ -62,7 +63,7 @@ function BranchSwitcher() {
   const { branches, branchId, setBranchId } = useBranchFilter()
   if (!branches.length) return null
   return (
-    <div className="relative inline-flex items-center rounded-full border border-[#F2D3E2] bg-white shadow-[0_2px_8px_rgba(200,10,90,0.08)]">
+    <div className="relative inline-flex min-w-0 items-center rounded-full border border-[#F2D3E2] bg-white shadow-[0_2px_8px_rgba(200,10,90,0.08)]">
       <span className="pointer-events-none pl-3.5 text-[#C80860]">
         <svg className="h-4 w-4" viewBox="0 0 24 24" fill="currentColor">
           <path d="M5.223 2.25c-.497 0-.974.198-1.325.55l-1.3 1.298A3.75 3.75 0 0 0 7.5 9.75c.627.47 1.406.75 2.25.75.844 0 1.624-.28 2.25-.75.626.47 1.406.75 2.25.75.844 0 1.623-.28 2.25-.75a3.75 3.75 0 0 0 4.902-5.652l-1.3-1.299a1.875 1.875 0 0 0-1.325-.549H5.223Z" />
@@ -71,7 +72,7 @@ function BranchSwitcher() {
       </span>
       <select
         aria-label="Select branch"
-        className="appearance-none bg-transparent py-1.5 pl-2 pr-8 text-[13px] font-medium text-[#1F2430] focus:outline-none cursor-pointer"
+        className="w-full min-w-0 appearance-none truncate bg-transparent py-1.5 pl-2 pr-8 text-[13px] font-medium text-[#1F2430] focus:outline-none cursor-pointer"
         value={branchId ?? ''}
         onChange={(e) => setBranchId(e.target.value ? Number(e.target.value) : null)}
       >
@@ -92,6 +93,17 @@ function BranchSwitcher() {
 function LayoutInner() {
   const { user, logout, isAdmin } = useAuth()
   const navigate = useNavigate()
+  const { pathname } = useLocation()
+  const [menuOpen, setMenuOpen] = useState(false)
+
+  // Phone/tablet menu: close it after moving to a page, and on Escape.
+  useEffect(() => setMenuOpen(false), [pathname])
+  useEffect(() => {
+    if (!menuOpen) return undefined
+    const onKey = (e) => e.key === 'Escape' && setMenuOpen(false)
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [menuOpen])
 
   async function handleLogout() {
     await logout()
@@ -99,9 +111,20 @@ function LayoutInner() {
   }
 
   return (
-    <div className="flex h-screen overflow-hidden bg-[#FFF7FC] print-reset-layout">
+    <div className="flex h-dvh overflow-hidden bg-[#FFF7FC] print-reset-layout">
+      {menuOpen && (
+        <button
+          type="button"
+          aria-label="Close menu"
+          onClick={() => setMenuOpen(false)}
+          className="fixed inset-0 z-40 bg-black/45 lg:hidden no-print"
+        />
+      )}
       <aside
-        className="relative flex w-[222px] shrink-0 flex-col text-white no-print"
+        id="app-menu"
+        className={`fixed inset-y-0 left-0 z-50 flex w-[250px] shrink-0 flex-col overflow-y-auto text-white transition-[translate,visibility] duration-200 no-print lg:visible lg:relative lg:z-auto lg:w-[222px] lg:translate-x-0 lg:overflow-visible ${
+          menuOpen ? 'visible translate-x-0 shadow-2xl' : 'invisible -translate-x-full'
+        }`}
         style={{
           background:
             'linear-gradient(180deg, #BE0155 0%, #AD034A 20%, #A60650 40%, #85053E 58%, #C5035A 78%, #BA014F 100%)',
@@ -126,6 +149,7 @@ function LayoutInner() {
               key={item.to}
               to={item.to}
               end={item.end}
+              onClick={() => setMenuOpen(false)}
               className={({ isActive }) =>
                 `flex items-center gap-3 rounded-xl px-4 py-3 text-[14px] font-medium transition-all ${
                   isActive
@@ -146,7 +170,7 @@ function LayoutInner() {
         </nav>
 
         {/* Exact Ornate Stacked Gold Bangles & Curved Gold Line Artwork */}
-        <div className="pointer-events-none relative mt-auto w-full select-none">
+        <div className="pointer-events-none relative mt-auto hidden w-full select-none lg:block [@media(min-height:740px)]:block">
           <img
             src={sidebarBanglesImg}
             alt=""
@@ -156,7 +180,7 @@ function LayoutInner() {
 
         {/* Footer */}
         <div
-          className="relative z-10 flex h-[59px] shrink-0 items-center gap-2 border-t border-white/15 px-4 text-[12.5px] font-medium text-white/95"
+          className="relative z-10 mt-4 flex h-[59px] shrink-0 items-center gap-2 border-t lg:mt-0 [@media(min-height:740px)]:mt-0 border-white/15 px-4 text-[12.5px] font-medium text-white/95"
           style={{ background: 'linear-gradient(180deg, #B5004D 0%, #BA014F 100%)' }}
         >
           <svg className="h-4 w-4 shrink-0 text-white/90" viewBox="0 0 24 24" fill="currentColor">
@@ -166,10 +190,10 @@ function LayoutInner() {
         </div>
       </aside>
 
-      <div className="flex flex-1 flex-col overflow-hidden print-reset-layout">
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden print-reset-layout">
         {/* Top Header */}
         <header
-          className="relative flex h-[68px] shrink-0 items-center justify-between overflow-hidden border-b border-[#F6CFE2] px-7 no-print"
+          className="relative flex h-[60px] shrink-0 items-center justify-between gap-2 overflow-hidden border-b border-[#F6CFE2] px-3 no-print sm:px-5 lg:h-[68px] lg:px-7"
           style={{
             background: 'linear-gradient(90deg, #FFE5FE 0%, #FCBAE0 26%, #FDEBF7 58%, #FEEAF5 100%)',
           }}
@@ -180,14 +204,26 @@ function LayoutInner() {
             <path d="M460 68C680 16 960 6 1378 34V68H460Z" fill="#FFD1EC" fillOpacity="0.45" />
           </svg>
 
-          <div className="relative z-10 flex items-center gap-3">
+          <div className="relative z-10 flex min-w-0 items-center gap-2 lg:gap-3">
+            <button
+              type="button"
+              aria-label="Open menu"
+              aria-expanded={menuOpen}
+              aria-controls="app-menu"
+              onClick={() => setMenuOpen(true)}
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#EAB8D0] bg-white text-[#C80860] lg:hidden"
+            >
+              <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+                <path d="M4 7h16M4 12h16M4 17h16" />
+              </svg>
+            </button>
             <BranchSwitcher />
           </div>
 
-          <div className="relative z-10 flex items-center gap-3.5">
+          <div className="relative z-10 flex shrink-0 items-center gap-2 lg:gap-3.5">
             <SyncStatusBadge />
-            <div className="h-5 w-px bg-[#E3B8CE]" />
-            <div className="flex items-center gap-2 text-[13px] font-medium text-[#1F2430]">
+            <div className="hidden h-5 w-px bg-[#E3B8CE] md:block" />
+            <div className="hidden items-center gap-2 text-[13px] font-medium text-[#1F2430] md:flex">
               <span className="flex h-8 w-8 items-center justify-center rounded-full border border-[#E6096F]/35 bg-[#F7C5DA] text-[#B80452]">
                 <svg className="h-4 w-4" viewBox="0 0 24 24" fill="currentColor">
                   <path fillRule="evenodd" d="M7.5 6a4.5 4.5 0 1 1 9 0 4.5 4.5 0 0 1-9 0ZM3.751 20.105a8.25 8.25 0 0 1 16.498 0 .75.75 0 0 1-.437.695A18.683 18.683 0 0 1 12 22.5c-2.786 0-5.433-.608-7.812-1.7a.75.75 0 0 1-.437-.695Z" clipRule="evenodd" />
@@ -197,21 +233,22 @@ function LayoutInner() {
             </div>
             <button
               onClick={handleLogout}
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#EAB8D0] bg-white px-4 py-1.5 text-[13px] font-medium text-[#374151] shadow-[0_2px_6px_rgba(0,0,0,0.04)] transition-colors hover:bg-[#FFF5F9] cursor-pointer"
+              aria-label="Logout"
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-[#EAB8D0] bg-white px-3 py-1.5 sm:px-4 lg:min-h-0 text-[13px] font-medium text-[#374151] shadow-[0_2px_6px_rgba(0,0,0,0.04)] transition-colors hover:bg-[#FFF5F9] cursor-pointer"
             >
               <svg className="h-4 w-4 text-[#C80860]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
                 <polyline points="16 17 21 12 16 7" />
                 <line x1="21" y1="12" x2="9" y2="12" />
               </svg>
-              <span>Logout</span>
+              <span className="hidden sm:inline">Logout</span>
             </button>
           </div>
         </header>
 
         {/* Main Content */}
         <main
-          className="flex-1 overflow-auto px-7 py-5 print-reset-layout"
+          className="flex-1 overflow-auto px-3 py-4 print-reset-layout sm:px-5 lg:px-7 lg:py-5"
           style={{ background: 'linear-gradient(135deg, #FDFBFE 0%, #FDF6FD 50%, #FFF5FD 100%)' }}
         >
           <Outlet />

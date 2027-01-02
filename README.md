@@ -9,7 +9,115 @@ invoices (A4 / A5 / thermal), reports, role-based access per branch, offline-cap
 billing (PWA + IndexedDB queue with idempotent sync), and a small public marketing
 website with a gold-rate enquiry form.
 
-## Stack
+## Cloudflare version (current, since 31 Dec 2026)
+
+The app now runs on Cloudflare's free plan. The backend was rewritten from PHP to
+JavaScript; the React screens stay almost the same. The sections below this one
+describe the **old PHP + MySQL version** and are kept for reference.
+
+### Addresses
+
+| Site | Address | Purpose |
+|---|---|---|
+| Billing (live) | https://billing.alqiyamah.com | Real billing |
+| Billing (test) | https://billing-dev.alqiyamah.com | Testing only, never real customers |
+| Main website (live) | https://alqiyamah.com | Public website |
+| Main website (test) | https://dev.alqiyamah.com | Testing only |
+
+### Old and new technology: billing app
+
+| Part | Old | New |
+|---|---|---|
+| Frontend | React + Vite, Tailwind CSS | Same |
+| Backend | PHP 8 | JavaScript (Cloudflare Workers + a Durable Object) |
+| Database | MySQL 8 | Cloudflare D1 (SQL, SQLite type) |
+| Customer and jewellery photos | `backend/uploads/` folder | Cloudflare Workers KV |
+| Password protection | bcrypt | PBKDF2-SHA256 |
+| Hosting | cPanel / XAMPP | Cloudflare (free plan) |
+
+### Old and new technology: main website (alqiyamah.com)
+
+This site is in a separate project, `al-qiyamah-web`.
+
+| Part | Old | New |
+|---|---|---|
+| Pages | WordPress (PHP) | HTML, CSS, JavaScript |
+| Backend and admin | PHP | JavaScript (Cloudflare Workers) |
+| Database | MySQL | Cloudflare D1 (SQL, SQLite type) |
+| Images and video | WordPress theme files | Website files (Workers static assets) |
+
+### Where the data is stored
+
+| Data | Live | Test |
+|---|---|---|
+| Billing app (Worker) | `alqiyamah-billing` | `alqiyamah-billing-dev` |
+| Bills, customers, users, settings (D1) | `alqiyamah-billing` | `alqiyamah-billing-dev` |
+| Billing photos (KV) | `alqiyamah-billing-photos` | `alqiyamah-billing-dev-photos` |
+| Main website (Worker) | `alqiyamah-web` | `alqiyamah-web-dev` |
+| Gold rates, branches, inquiries (D1) | `alqiyamah-production` | `alqiyamah-dev` |
+
+- The database keeps only the photo's file name. The photo is in KV and opens only after login.
+- Photos are made smaller in the browser before saving: about 200 KB for a photo,
+  about 400 KB for an ID card scan (`frontend/src/utils/compressImage.js`).
+- Live and test data are completely separate.
+
+### Free plan limits (checked 31 Dec 2026)
+
+All sites in the Cloudflare account share these limits.
+
+| Item | Free maximum |
+|---|---|
+| All databases together | 5 GB |
+| One database | 500 MB |
+| Number of databases | 10 (4 used) |
+| Billing photos (KV) | 1 GB |
+| New photos | 1,000 a day |
+| Photo views | 100,000 a day |
+| Backend requests | 100,000 a day |
+| Database rows read | 5 million a day |
+| Database rows saved | 100,000 a day |
+| Database restore (Time Travel) | Last 7 days, database only, not photos |
+
+- Cloudflare does not move the account to a paid plan by itself. At a limit, that part shows an error.
+- Daily limits reset at 5:30 AM India time.
+- Photos fill up first: about 2,500 bills with 2 photos each (estimate).
+- The paid plan starts at $5 a month. Extra photo storage is about $0.50 per GB a month.
+
+References: [Workers limits](https://developers.cloudflare.com/workers/platform/limits/),
+[Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/),
+[D1 limits](https://developers.cloudflare.com/d1/platform/limits/),
+[KV limits](https://developers.cloudflare.com/kv/platform/limits/)
+
+### Login and passwords
+
+- The first admin password is the secret `ADMIN_PASSWORD` on the billing Worker, in the
+  Cloudflare dashboard. It must have 12 or more characters. The app uses it only for the
+  first `admin` login; after that, change it in Settings → Change Password.
+- The admin creates the branch managers in Settings → Users.
+- The demo users listed further down belong to the old version. They do not exist on Cloudflare.
+- Never write a password in this file or in the code.
+
+### How to update
+
+The deploy files are in `frontend/cloudflare/`. The PC must be signed in to Cloudflare.
+
+1. Run `UPDATE-DEV.bat`. It builds the screens and updates the test app.
+2. Test on https://billing-dev.alqiyamah.com.
+3. Make a backup, then run `DEPLOY-LIVE.bat`. It puts the same build on the live app.
+
+If the PC is signed out, run `node login.mjs` in that folder first.
+
+### Changes from the PHP version
+
+- Editing a bill works, and photos added while editing are saved.
+- The final amount follows the weight and rate unless someone typed a different amount.
+- Managers can change only their own branch's bills. Cancelled bills cannot be edited.
+- The customer export is no longer cut off at 100 customers.
+- Bills made offline upload about 20 at a time. The rest stay in the queue for the next sync.
+
+---
+
+## Stack (old PHP version)
 
 - **Frontend**: React 19 + Vite, React Router, Tailwind CSS v4, installable PWA (vite-plugin-pwa)
 - **Backend**: PHP 8 (no framework — a small custom router + PDO), REST JSON API

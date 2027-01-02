@@ -197,7 +197,7 @@ export default function CustomerList() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-xl font-semibold">Customers</h1>
-        <div className="flex flex-wrap gap-2">
+        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap">
           <button type="button" className="btn-outline" onClick={handleExportExcel}>
             Export Excel
           </button>
@@ -224,7 +224,7 @@ export default function CustomerList() {
 
       <form onSubmit={handleSearch} className="flex flex-wrap items-center gap-2">
         <input
-          className="input max-w-sm"
+          className="input min-w-0 flex-1 sm:max-w-sm"
           placeholder="Enter 10-digit mobile number (or name / AQG)…"
           value={searchInput}
           onChange={(e) => setSearchInput(e.target.value)}
@@ -236,7 +236,7 @@ export default function CustomerList() {
       </form>
 
       <div className="card overflow-x-auto">
-        <table className="table-base">
+        <table className="table-base table-cards">
           <thead>
             <tr>
               <th>AQG No</th><th>Name</th><th>Mobile</th><th>Occupation</th><th>Home Branch</th><th></th>
@@ -250,12 +250,12 @@ export default function CustomerList() {
             ) : (
               rows.map((c) => (
                 <tr key={c.id}>
-                  <td className="font-mono text-xs">{c.aqg_no}</td>
-                  <td>{c.name}</td>
-                  <td>{c.mobile}</td>
-                  <td>{c.occupation || '—'}</td>
-                  <td>{c.home_branch_name || '—'}</td>
-                  <td>
+                  <td data-label="AQG No" className="font-mono text-xs">{c.aqg_no}</td>
+                  <td data-label="Name">{c.name}</td>
+                  <td data-label="Mobile">{c.mobile}</td>
+                  <td data-label="Occupation">{c.occupation || '—'}</td>
+                  <td data-label="Home Branch">{c.home_branch_name || '—'}</td>
+                  <td className="card-actions">
                     <div className="flex items-center gap-2">
                       <Link to={`/customers/${c.id}`} title="View" className="rounded p-1 text-brand-magenta hover:bg-pink-50">
                         <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>

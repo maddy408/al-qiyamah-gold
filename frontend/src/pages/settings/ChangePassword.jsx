@@ -86,7 +86,7 @@ export default function ChangePassword({ embedded = false }) {
           ← Back to Settings
         </Link>
       </div>
-      <div className="rounded-2xl border border-[#F5DCE8] bg-white p-6">
+      <div className="rounded-2xl border border-[#F5DCE8] bg-white p-4 sm:p-6">
         {formContent}
       </div>
     </div>

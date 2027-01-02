@@ -39,7 +39,7 @@ export default function Users({ embedded = false }) {
   const content = (
     <div className="space-y-6">
       <div className="overflow-x-auto">
-        <table className="table-base">
+        <table className="table-base table-cards">
           <thead>
             <tr>
               <th>Name</th>
@@ -54,13 +54,13 @@ export default function Users({ embedded = false }) {
           <tbody>
             {users.map((u) => (
               <tr key={u.id} className="hover:bg-[#FFF9FC]">
-                <td className="font-medium text-[#111827]">{u.name}</td>
-                <td className="font-mono text-xs text-[#4B5563]">{u.username}</td>
-                <td className="capitalize">{u.role}</td>
-                <td className="text-[#4B5563]">{u.branch_name || '—'}</td>
-                <td>{u.is_active ? 'Yes' : 'No'}</td>
-                <td className="text-xs text-[#6B7280]">{u.last_login_at || '—'}</td>
-                <td className="text-right">
+                <td data-label="Name" className="font-medium text-[#111827]">{u.name}</td>
+                <td data-label="Username" className="font-mono text-xs text-[#4B5563]">{u.username}</td>
+                <td data-label="Role" className="capitalize">{u.role}</td>
+                <td data-label="Branch" className="text-[#4B5563]">{u.branch_name || '—'}</td>
+                <td data-label="Active">{u.is_active ? 'Yes' : 'No'}</td>
+                <td data-label="Last Login" className="text-xs text-[#6B7280]">{u.last_login_at || '—'}</td>
+                <td className="card-actions text-right">
                   <button
                     type="button"
                     className="font-medium text-brand-magenta hover:underline cursor-pointer"
@@ -156,7 +156,7 @@ export default function Users({ embedded = false }) {
           ← Back to Settings
         </Link>
       </div>
-      <div className="rounded-2xl border border-[#F5DCE8] bg-white p-6">
+      <div className="rounded-2xl border border-[#F5DCE8] bg-white p-4 sm:p-6">
         {content}
       </div>
     </div>

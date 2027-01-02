@@ -166,16 +166,16 @@ export default function BillList() {
       {pending.length > 0 && (
         <div className="card p-4">
           <div className="mb-2 text-sm font-semibold text-amber-700">{pending.length} bill(s) waiting to sync</div>
-          <table className="table-base">
+          <table className="table-base table-cards">
             <thead><tr><th>Branch</th><th>Customer</th><th>Mobile</th><th>Amount</th><th>Status</th><th>Created (offline)</th><th></th></tr></thead>
             <tbody>
               {pending.map((p) => (
                 <tr key={p.uuid}>
-                  <td>{p.branch_name || '—'}</td>
-                  <td>{p.customer_name || '—'}</td>
-                  <td>{p.customer_mobile || '—'}</td>
-                  <td>{formatINR(p.final_amount)}</td>
-                  <td>
+                  <td data-label="Branch">{p.branch_name || '—'}</td>
+                  <td data-label="Customer">{p.customer_name || '—'}</td>
+                  <td data-label="Mobile">{p.customer_mobile || '—'}</td>
+                  <td data-label="Amount">{formatINR(p.final_amount)}</td>
+                  <td data-label="Status">
                     {p.sync_status === 'failed' ? (
                       <span className="rounded bg-red-50 px-2 py-0.5 text-xs text-red-700" title={p.sync_error}>
                         Failed: {p.sync_error || 'Error'}
@@ -184,8 +184,8 @@ export default function BillList() {
                       <span className="rounded bg-amber-50 px-2 py-0.5 text-xs text-amber-700">Pending</span>
                     )}
                   </td>
-                  <td>{p.offline_created_at ? formatDate(p.offline_created_at) : '—'}</td>
-                  <td><Link to={`/bills/pending-${p.uuid}`} className="text-brand-magenta hover:underline">View</Link></td>
+                  <td data-label="Created (offline)">{p.offline_created_at ? formatDate(p.offline_created_at) : '—'}</td>
+                  <td className="card-actions"><Link to={`/bills/pending-${p.uuid}`} className="text-brand-magenta hover:underline">View</Link></td>
                 </tr>
               ))}
             </tbody>
@@ -193,11 +193,11 @@ export default function BillList() {
         </div>
       )}
 
-      <div className="card flex flex-wrap gap-3 p-4">
-          <input className="input w-48" placeholder="Search name/mobile/bill no" value={q} onChange={(e) => setQ(e.target.value)} />
-          <input type="date" className="input w-40" value={from} onChange={(e) => setFrom(e.target.value)} />
-          <input type="date" className="input w-40" value={to} onChange={(e) => setTo(e.target.value)} />
-          <select className="input w-40" value={status} onChange={(e) => setStatus(e.target.value)}>
+      <div className="card grid grid-cols-2 gap-3 p-3 sm:flex sm:flex-wrap sm:p-4">
+          <input className="input col-span-2 sm:w-48" placeholder="Search name/mobile/bill no" value={q} onChange={(e) => setQ(e.target.value)} />
+          <input type="date" aria-label="From date" className="input min-w-0 sm:w-40" value={from} onChange={(e) => setFrom(e.target.value)} />
+          <input type="date" aria-label="To date" className="input min-w-0 sm:w-40" value={to} onChange={(e) => setTo(e.target.value)} />
+          <select className="input col-span-2 sm:w-40" value={status} onChange={(e) => setStatus(e.target.value)}>
             <option value="">All status</option>
             <option value="active">Active</option>
             <option value="cancelled">Cancelled</option>
@@ -205,7 +205,7 @@ export default function BillList() {
         </div>
 
       <div className="card overflow-x-auto">
-        <table className="table-base">
+        <table className="table-base table-cards">
           <thead>
             <tr>
               <th>Bill No</th><th>Date</th><th>Branch</th><th>Customer</th><th>Net Wt</th><th>Amount</th><th>Status</th><th></th>
@@ -218,14 +218,14 @@ export default function BillList() {
               <tr><td colSpan={8} className="py-6 text-center text-gray-400">No bills found</td></tr>
             ) : rows.map((b) => (
               <tr key={b.id}>
-                <td className="font-mono text-xs font-semibold text-brand-magenta">{b.bill_no}</td>
-                <td>{formatDate(b.bill_date)}</td>
-                <td>{b.branch_name || '—'}</td>
-                <td>{b.customer_name} <span className="text-gray-400">({b.customer_mobile})</span></td>
-                <td>{formatWeight(b.total_net_weight)}</td>
-                <td>{formatINR(b.final_amount)} {b.amount_edited ? <span title="Final amount was edited" className="text-amber-500">✎</span> : null}</td>
-                <td><span className={`rounded px-2 py-0.5 text-xs ${b.status === 'cancelled' ? 'bg-red-50 text-red-600' : 'bg-green-50 text-green-700'}`}>{b.status}</span></td>
-                <td>
+                <td data-label="Bill No" className="font-mono text-xs font-semibold text-brand-magenta">{b.bill_no}</td>
+                <td data-label="Date">{formatDate(b.bill_date)}</td>
+                <td data-label="Branch">{b.branch_name || '—'}</td>
+                <td data-label="Customer"><span>{b.customer_name} <span className="text-gray-400">({b.customer_mobile})</span></span></td>
+                <td data-label="Net Wt">{formatWeight(b.total_net_weight)}</td>
+                <td data-label="Amount"><span className="font-semibold lg:font-normal">{formatINR(b.final_amount)} {b.amount_edited ? <span title="Final amount was edited" className="text-amber-500">✎</span> : null}</span></td>
+                <td data-label="Status"><span className={`rounded px-2 py-0.5 text-xs ${b.status === 'cancelled' ? 'bg-red-50 text-red-600' : 'bg-green-50 text-green-700'}`}>{b.status}</span></td>
+                <td className="card-actions">
                   <div className="flex items-center gap-2">
                     <Link to={`/bills/${b.id}`} title="View" className="rounded p-1 text-brand-magenta hover:bg-pink-50">
                       <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>

@@ -134,8 +134,8 @@ export default function CustomerForm() {
   return (
     <div className="max-w-2xl space-y-4">
       <h1 className="text-xl font-semibold">{isEdit ? 'Edit Customer' : 'Add Customer'}</h1>
-      <form onSubmit={handleSubmit} className="card space-y-4 p-6">
-        <div className="grid grid-cols-2 gap-4">
+      <form onSubmit={handleSubmit} className="card space-y-4 p-4 sm:p-6">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
             <label className="label">Name (பெயர்) *</label>
             <input className="input" value={form.name} onChange={(e) => set('name', e.target.value)} required />
@@ -152,7 +152,7 @@ export default function CustomerForm() {
             <label className="label">Date of Birth (பிறந்த தேதி)</label>
             <input type="date" className="input" value={form.dob || ''} onChange={(e) => set('dob', e.target.value)} />
           </div>
-          <div className="col-span-2">
+          <div className="sm:col-span-2">
             <label className="label">Address (முகவரி)</label>
             <textarea className="input" rows={2} value={form.address} onChange={(e) => set('address', e.target.value)} />
           </div>
@@ -160,7 +160,7 @@ export default function CustomerForm() {
             <label className="label">Email (மின்னஞ்சல்)</label>
             <input type="email" className="input" value={form.email} onChange={(e) => set('email', e.target.value)} />
           </div>
-          <div />
+          <div className="hidden sm:block" />
           <div>
             <label className="label">ID Proof Type</label>
             <select className="input" value={form.id_proof_type} onChange={(e) => set('id_proof_type', e.target.value)}>
@@ -185,16 +185,16 @@ export default function CustomerForm() {
           </div>
           <div>
             <label className="label">Customer Photo</label>
-            <input type="file" accept="image/*" onChange={(e) => setCustomerPhoto(e.target.files[0])} />
+            <input type="file" accept="image/*" className="max-sm:w-full max-sm:text-sm" onChange={(e) => setCustomerPhoto(e.target.files[0])} />
           </div>
           <div>
             <label className="label">Jewellery Photo</label>
-            <input type="file" accept="image/*" onChange={(e) => setJewelleryPhoto(e.target.files[0])} />
+            <input type="file" accept="image/*" className="max-sm:w-full max-sm:text-sm" onChange={(e) => setJewelleryPhoto(e.target.files[0])} />
           </div>
           {!isEdit && (
-            <div className="col-span-2">
+            <div className="sm:col-span-2">
               <label className="label">ID Proof / Other Photo</label>
-              <input type="file" accept="image/*" onChange={(e) => setPhoto(e.target.files[0])} />
+              <input type="file" accept="image/*" className="max-sm:w-full max-sm:text-sm" onChange={(e) => setPhoto(e.target.files[0])} />
             </div>
           )}
         </div>

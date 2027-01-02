@@ -75,7 +75,7 @@ export default function AddCustomerModal({ open, onClose, onCreated }) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-[2px]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-3 sm:p-4 backdrop-blur-[2px]">
       <div className="w-full max-w-3xl overflow-hidden rounded-2xl border border-[#F5DCE8] bg-white shadow-[0_20px_50px_rgba(180,20,90,0.2)]">
         {/* Modal Header */}
         <div
@@ -100,7 +100,7 @@ export default function AddCustomerModal({ open, onClose, onCreated }) {
         </div>
 
         {/* Modal Body */}
-        <form onSubmit={handleSubmit} className="max-h-[80vh] space-y-4 overflow-y-auto p-6">
+        <form onSubmit={handleSubmit} className="max-h-[80dvh] space-y-4 overflow-y-auto p-4 sm:p-6">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <div>
               <label className="label">Name (பெயர்) *</label>

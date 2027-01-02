@@ -147,7 +147,7 @@ export default function CustomerDetail() {
         </div>
       </div>
 
-      <div className="card grid grid-cols-2 gap-4 p-6 sm:grid-cols-3">
+      <div className="card grid grid-cols-2 gap-4 p-4 wrap-anywhere sm:grid-cols-3 sm:p-6">
         {row('Mobile', customer.mobile)}
         {row('Occupation', customer.occupation)}
         {row('Date of Birth', customer.dob && formatDate(customer.dob))}
@@ -171,7 +171,7 @@ export default function CustomerDetail() {
         </div>
       )}
 
-      <div className="card p-6 space-y-4">
+      <div className="card p-4 space-y-4 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="text-sm font-semibold text-brand-magenta">Customer &amp; Jewellery Photos</div>
           {!offline && (
@@ -221,27 +221,33 @@ export default function CustomerDetail() {
               <div className="text-xs text-gray-400">No jewellery photos yet.</div>
             )}
           </div>
+          {customer.photo_path && (
+            <div className="md:col-span-2">
+              <div className="mb-2 text-xs font-medium text-gray-500">ID Proof / Scan</div>
+              <BillPhotoImg path={customer.photo_path} alt="ID Proof" className="h-32 w-auto rounded-lg border object-contain" />
+            </div>
+          )}
         </div>
       </div>
 
       <div className="card overflow-x-auto">
         <div className="border-b px-4 py-3 text-sm font-semibold text-brand-magenta">Purchase History</div>
-        <table className="table-base">
+        <table className="table-base table-cards">
           <thead><tr><th>Bill No</th><th>Date</th><th>Amount</th><th>Status</th><th></th></tr></thead>
           <tbody>
             {bills.length === 0 ? (
               <tr><td colSpan={5} className="py-6 text-center text-gray-400">No bills yet</td></tr>
             ) : bills.map((b) => (
               <tr key={b.id}>
-                <td className="font-mono text-xs font-semibold text-brand-magenta">{b.bill_no}</td>
-                <td>{formatDate(b.bill_date)}</td>
-                <td>{formatINR(b.final_amount)}</td>
-                <td>
+                <td data-label="Bill No" className="font-mono text-xs font-semibold text-brand-magenta">{b.bill_no}</td>
+                <td data-label="Date">{formatDate(b.bill_date)}</td>
+                <td data-label="Amount">{formatINR(b.final_amount)}</td>
+                <td data-label="Status">
                   <span className={`rounded px-2 py-0.5 text-xs ${b.status === 'cancelled' ? 'bg-red-50 text-red-600' : 'bg-green-50 text-green-700'}`}>
                     {b.status}
                   </span>
                 </td>
-                <td><Link to={`/bills/${b.id}`} className="text-brand-magenta hover:underline">View</Link></td>
+                <td className="card-actions"><Link to={`/bills/${b.id}`} className="text-brand-magenta hover:underline">View</Link></td>
               </tr>
             ))}
           </tbody>

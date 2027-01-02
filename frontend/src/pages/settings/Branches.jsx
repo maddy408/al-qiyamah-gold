@@ -59,7 +59,7 @@ export default function Branches({ embedded = false }) {
         </div>
       )}
       <div className="overflow-x-auto">
-        <table className="table-base">
+        <table className="table-base table-cards">
           <thead>
             <tr>
               <th>Code</th>
@@ -74,13 +74,13 @@ export default function Branches({ embedded = false }) {
           <tbody>
             {branches.map((b) => (
               <tr key={b.id} className="hover:bg-[#FFF9FC]">
-                <td className="font-mono text-xs font-medium text-[#111827]">{b.code}</td>
-                <td className="font-medium text-[#111827]">{b.name}</td>
-                <td className="text-[#4B5563]">{b.phone || '—'}</td>
-                <td>{b.default_print_size}</td>
-                <td>{b.is_main ? 'Yes' : ''}</td>
-                <td>{b.is_active ? 'Yes' : 'No'}</td>
-                <td className="text-right">
+                <td data-label="Code" className="font-mono text-xs font-medium text-[#111827]">{b.code}</td>
+                <td data-label="Name" className="font-medium text-[#111827]">{b.name}</td>
+                <td data-label="Phone" className="text-[#4B5563]">{b.phone || '—'}</td>
+                <td data-label="Print Size">{b.default_print_size}</td>
+                <td data-label="Main">{b.is_main ? 'Yes' : ''}</td>
+                <td data-label="Active">{b.is_active ? 'Yes' : 'No'}</td>
+                <td className="card-actions text-right">
                   <button
                     type="button"
                     className="font-medium text-brand-magenta hover:underline cursor-pointer"
@@ -201,7 +201,7 @@ export default function Branches({ embedded = false }) {
           ← Back to Settings
         </Link>
       </div>
-      <div className="rounded-2xl border border-[#F5DCE8] bg-white p-6">
+      <div className="rounded-2xl border border-[#F5DCE8] bg-white p-4 sm:p-6">
         {content}
       </div>
     </div>

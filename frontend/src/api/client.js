@@ -1,3 +1,5 @@
+import { compressForm } from '../utils/compressImage'
+
 const API_URL = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8899/api'
 
 const TOKEN_KEY = 'aqg_token'
@@ -81,8 +83,8 @@ export const api = {
   post: (path, body) => request(path, { method: 'POST', body }),
   put: (path, body) => request(path, { method: 'PUT', body }),
   delete: (path) => request(path, { method: 'DELETE' }),
-  postForm: (path, formData) => request(path, { method: 'POST', body: formData, isForm: true }),
-  putForm: (path, formData) => request(path, { method: 'PUT', body: formData, isForm: true }),
+  postForm: async (path, formData) => request(path, { method: 'POST', body: await compressForm(formData), isForm: true }),
+  putForm: async (path, formData) => request(path, { method: 'PUT', body: await compressForm(formData), isForm: true }),
   downloadCsv: async (path, filename) => {
     const token = getToken()
     const res = await fetch(`${API_URL}${path}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} })

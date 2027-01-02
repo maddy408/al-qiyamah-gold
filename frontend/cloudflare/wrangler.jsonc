@@ -1,0 +1,15 @@
+{
+	"name": "alqiyamah-billing-dev",
+	"account_id": "36aef59bfc262945efeb7056af0da09d",
+	"main": "src/index.js",
+	"compatibility_date": "2026-12-01",
+	"workers_dev": false,
+	"preview_urls": false,
+	"routes": [{ "pattern": "billing-dev.alqiyamah.com", "custom_domain": true }],
+	"assets": { "directory": "../dist", "not_found_handling": "single-page-application", "run_worker_first": ["/api/*"] },
+	"durable_objects": { "bindings": [{ "name": "API", "class_name": "Api" }] },
+	"migrations": [{ "tag": "v1", "new_sqlite_classes": ["Api"] }],
+	"d1_databases": [{ "binding": "DB", "database_name": "alqiyamah-billing-dev", "database_id": "6eabee45-6be5-4bd7-9170-29ed8cbf6626" }],
+	"kv_namespaces": [{ "binding": "PHOTOS", "id": "6dd600888b924de3a1314c4dbb654ebd" }],
+	"observability": { "enabled": true }
+}

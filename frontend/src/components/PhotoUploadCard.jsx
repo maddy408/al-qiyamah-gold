@@ -1,5 +1,6 @@
 import { useRef } from 'react'
 import BillPhotoImg from './BillPhotoImg'
+import { compressImage } from '../utils/compressImage'
 
 export function fileToDataUrl(file) {
   return new Promise((resolve, reject) => {
@@ -23,9 +24,10 @@ export default function PhotoUploadCard({
   const hasPreview = Boolean(value?.dataUrl || savedPath)
 
   async function handleFileSelect(e) {
-    const file = e.target.files?.[0]
+    const picked = e.target.files?.[0]
     e.target.value = ''
-    if (!file) return
+    if (!picked) return
+    const file = await compressImage(picked)
     const dataUrl = await fileToDataUrl(file)
     onChange({ file, dataUrl })
   }

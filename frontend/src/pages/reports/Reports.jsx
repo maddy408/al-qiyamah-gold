@@ -402,7 +402,7 @@ export default function Reports() {
 
         <div className="flex flex-wrap items-center gap-2.5">
           {/* Quick Presets */}
-          <div className="inline-flex items-center rounded-xl border border-[#F2D3E2] bg-[#FFF5F9] p-0.5">
+          <div className="flex w-full items-stretch rounded-xl border border-[#F2D3E2] bg-[#FFF5F9] p-0.5 sm:inline-flex sm:w-auto sm:items-center">
             {[
               { key: 'this_month', label: 'This Month' },
               { key: 'last_month', label: 'Last Month' },
@@ -415,7 +415,7 @@ export default function Reports() {
                   key={p.key}
                   type="button"
                   onClick={() => applyPreset(p.key)}
-                  className={`rounded-lg px-2.5 py-1 text-[12px] font-medium transition-all cursor-pointer ${
+                  className={`flex-1 rounded-lg px-1.5 py-1.5 text-[12px] font-medium transition-all cursor-pointer sm:flex-none sm:px-2.5 sm:py-1 ${
                     active ? 'bg-white text-[#C8045D] shadow-xs' : 'text-[#4B5563] hover:text-[#E6096F]'
                   }`}
                 >
@@ -426,12 +426,12 @@ export default function Reports() {
           </div>
 
           {/* Date Inputs */}
-          <div className="flex items-center gap-1.5 rounded-xl border border-[#E8D2DC] bg-white px-2.5 py-1">
+          <div className="grid w-full grid-cols-[auto_1fr] items-center gap-1.5 rounded-xl border border-[#E8D2DC] bg-white px-2.5 py-1 sm:flex sm:w-auto">
             <span className="text-[11px] font-semibold uppercase tracking-wide text-[#9CA3AF]">From</span>
             <input
               type="date"
               aria-label="From date"
-              className="bg-transparent text-[13px] font-medium text-[#1E222D] focus:outline-none"
+              className="min-w-0 bg-transparent py-1 text-[13px] font-medium text-[#1E222D] focus:outline-none sm:py-0"
               value={from}
               max={to}
               onChange={(e) => {
@@ -439,12 +439,12 @@ export default function Reports() {
                 setActivePreset(null)
               }}
             />
-            <span className="px-1 text-xs text-[#D1D5DB]">→</span>
+            <span className="hidden px-1 text-xs text-[#D1D5DB] sm:inline">→</span>
             <span className="text-[11px] font-semibold uppercase tracking-wide text-[#9CA3AF]">To</span>
             <input
               type="date"
               aria-label="To date"
-              className="bg-transparent text-[13px] font-medium text-[#1E222D] focus:outline-none"
+              className="min-w-0 bg-transparent py-1 text-[13px] font-medium text-[#1E222D] focus:outline-none sm:py-0"
               value={to}
               min={from}
               onChange={(e) => {
